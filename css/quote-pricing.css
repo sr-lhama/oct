@@ -80,3 +80,19 @@
 
 .quote-sidebar #oct-public-pricing #oct-price-total{font-size:23px}
 .quote-sidebar #oct-public-pricing #oct-rush-summary-fee[hidden]{display:none}
+
+/* Explicit, local-device quote draft controls. */
+.oct-draft-actions{margin:9px 0 0}
+.oct-draft-actions .oct-draft-save{width:100%;min-height:39px;padding:9px 12px;justify-content:center;font-size:12px}
+.oct-draft-actions .oct-draft-help,.oct-draft-actions .oct-draft-status{margin:5px 0 0;font-size:11px;line-height:1.4;color:#52677c}
+.oct-draft-actions .oct-draft-status:empty{display:none}
+.oct-draft-actions .oct-draft-status[data-state="ok"]{color:#166534;font-weight:700}
+.oct-draft-actions .oct-draft-status[data-state="error"]{color:#a12525;font-weight:700}
+.oct-draft-resume[hidden]{display:none!important}
+.oct-draft-resume{margin:0 0 18px;padding:13px 15px;border:1px solid #b9d9ed;border-radius:12px;background:#f0f9ff}
+.oct-draft-resume strong{font-size:14px;color:#091a35}
+.oct-draft-resume p{margin:5px 0 9px;font-size:12px;color:#40546d;line-height:1.4}
+.oct-draft-resume .oct-draft-buttons{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.oct-draft-resume .oct-draft-discard{background:transparent;border:0;color:#52677c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:7px}
+
+.oct-draft-actions .oct-draft-quick-resume{width:100%;justify-content:center;margin-top:6px;font-size:12px}.oct-draft-actions .oct-draft-quick-resume[hidden]{display:none!important}

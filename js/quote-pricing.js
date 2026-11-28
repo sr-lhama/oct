@@ -164,6 +164,12 @@ const OCTProduction=(()=>{
   form.addEventListener('change',e=>{if(relevant(e))schedule();});
   form.addEventListener('oct:colorchange',()=>schedule());
   form.addEventListener('oct:artwork-state',()=>schedule());
+  form.addEventListener('oct:restore-production',e=>{
+    const saved=e.detail||{};
+    rushOn=saved.mode==='rush'&&currentQty()<=100;
+    rushChoice=rushOn&&OCTProduction.rushDays(OCTProduction.localDate(),saved.date)?saved.date:'';
+    updateProduction();schedule();
+  });
   form.addEventListener('reset',()=>queueMicrotask(()=>{rushOn=false;rushChoice='';schedule(true)}));
   form.addEventListener('submit',()=>updateProduction(),true);
   window.addEventListener('focus',()=>updateProduction());

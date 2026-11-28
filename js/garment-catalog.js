@@ -194,7 +194,15 @@
       productField.addEventListener('change',()=>{selectedColor='';render()});
       manualField.addEventListener('input',()=>{if(!getProduct()){colorField.value=manualField.value.trim();sendColorEvent()}});
       form.addEventListener('reset',()=>queueMicrotask(()=>{selectedColor='';render()}));
+      form.addEventListener('oct:restore-color',e=>{
+        const desired=String(e.detail?.color||'');
+        if(getProduct()){
+          if(getProduct().colors?.some(c=>c.name===desired)){selectedColor=desired;render();}
+        }else{manualField.value=desired;render();}
+      });
       render();
+      form.dataset.octCatalogReady='yes';
+      form.dispatchEvent(new Event('oct:catalog-ready'));
     }
   }
 
@@ -207,6 +215,8 @@
       if(input){input.required=true;input.addEventListener('input',()=>{form.elements.color.value=input.value.trim();form.dispatchEvent(new CustomEvent('oct:colorchange'))})}
       const controls=form.querySelector('[data-catalog-controls]');
       if(controls)controls.hidden=true;
+      form.addEventListener('oct:restore-color',e=>{if(input){input.value=String(e.detail?.color||'');input.dispatchEvent(new Event('input',{bubbles:true}));}});
+      form.dataset.octCatalogReady='yes';form.dispatchEvent(new Event('oct:catalog-ready'));
     }
   });
 })();
