@@ -4,22 +4,115 @@
   const box=document.getElementById('oct-public-pricing');
   if(!form||!box)return;
   const lang=(location.pathname.match(/^\/(pt|es)(?:\/|$)/)?.[1]||new URLSearchParams(location.search).get('lang')||document.documentElement.lang||'en').slice(0,2);
+const OCTProduction=(()=>{
+  const FEES=Object.freeze({1:50,2:45,3:35,4:25,5:20});
+  const DAY=86400000;
+  const iso=d=>d.toISOString().slice(0,10);
+  const asDate=s=>{if(typeof s!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+"T12:00:00Z");return Number.isFinite(d.getTime())&&iso(d)===s?d:null;};
+  const today=(now=new Date())=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now).filter(p=>["year","month","day"].includes(p.type)).reduce((o,p)=>(o[p.type]=p.value,o),{});
+  const localDate=(now=new Date())=>{const p=today(now);return p.year+"-"+p.month+"-"+p.day};
+  const date=(y,m,d)=>new Date(Date.UTC(y,m-1,d,12));
+  const nth=(y,m,weekday,n)=>{const first=date(y,m,1);return date(y,m,1+(weekday-first.getUTCDay()+7)%7+(n-1)*7)};
+  const last=(y,m,weekday)=>{const end=date(y,m+1,0);return new Date(end.getTime()-((end.getUTCDay()-weekday+7)%7)*DAY)};
+  const holidayCache=new Map();
+  function holidays(y){
+    if(holidayCache.has(y))return holidayCache.get(y);
+    const set=new Set();
+    // Holiday dates and observed federal days; include adjacent year's observed New Year.
+    for(const yr of [y-1,y,y+1]){
+      for(const [m,d] of [[1,1],[6,19],[7,4],[11,11],[12,25]]){
+        const x=date(yr,m,d);set.add(iso(x));
+        if(x.getUTCDay()===0)set.add(iso(new Date(x.getTime()+DAY)));
+        if(x.getUTCDay()===6)set.add(iso(new Date(x.getTime()-DAY)));
+      }
+      for(const d of [nth(yr,1,1,3),nth(yr,2,1,3),last(yr,5,1),nth(yr,9,1,1),nth(yr,10,1,2),nth(yr,11,4,4)])set.add(iso(d));
+    }
+    holidayCache.set(y,set);return set;
+  }
+  function isWork(s){const d=asDate(s);return !!d&&d.getUTCDay()!==0&&!holidays(d.getUTCFullYear()).has(s)}
+  function addWork(start,n){const d=asDate(start);if(!d||!Number.isInteger(n)||n<0||n>60)return null;let left=n,at=d;while(left){at=new Date(at.getTime()+DAY);if(isWork(iso(at)))left--;}return iso(at)}
+  function rushDays(start,end){for(let i=1;i<=5;i++)if(addWork(start,i)===end)return i;return null}
+  function plan(qty,mode,wanted,start=localDate()){
+    if(!Number.isInteger(qty)||qty<12)return {error:"QUANTITY"};
+    if(qty>100)return {mode:"manual",date:null,days:null,fee:0};
+    if(mode==="rush"){const days=rushDays(start,wanted);return days?{mode:"rush",date:wanted,days,fee:FEES[days]}:{error:"INVALID_RUSH_DATE"}}
+    if(mode!=="standard")return {error:"INVALID_MODE"};
+    return {mode:"standard",date:addWork(start,10),days:10,fee:0};
+  }
+  return {FEES,localDate,isWork,addWork,rushDays,plan};
+})();
   const dictionary={
     en:{title:'Instant price estimate',sub:'Your estimate updates automatically as you choose your garment, printing and sizes.',button:'Retry price estimate',loading:'Checking availability and calculating your price…',unit:'Estimated price per piece',total:'Estimated subtotal',pieces:'pieces',note:'Sales tax and shipping are not included. Final pricing depends on artwork approval, garment availability and order details. No payment is collected here.',select:'Choose a supported garment and its color first.',qty:'Enter a total of 12–500 pieces for an instant estimate.',print:'Choose at least one print location.',manual:'This configuration needs a personalized estimate. You can still send your request below.',stock:'This color or size combination could not be confirmed. Please choose another option or send your request for a personalized estimate.',retry:'The pricing service is temporarily busy. Please try again in a moment or send your request.',changed:'Updating your estimate…',ready:'Your preliminary estimate is ready.',contact:'No login required · No payment required'},
     pt:{title:'Estimativa de preço instantânea',sub:'Seu preço é atualizado automaticamente conforme você escolhe a peça, estampas e tamanhos.',button:'Tentar calcular novamente',loading:'Verificando disponibilidade e calculando seu preço…',unit:'Preço estimado por peça',total:'Subtotal estimado',pieces:'peças',note:'Impostos e frete não estão incluídos. O preço final depende da aprovação da arte, disponibilidade e detalhes do pedido. Nenhum pagamento é coletado aqui.',select:'Escolha primeiro um modelo compatível e sua cor.',qty:'Informe de 12 a 500 peças para uma estimativa instantânea.',print:'Escolha pelo menos uma posição de estampa.',manual:'Esta configuração precisa de um orçamento personalizado. Você ainda pode enviar sua solicitação abaixo.',stock:'Não foi possível confirmar essa combinação de cor ou tamanho. Escolha outra opção ou solicite um orçamento personalizado.',retry:'A calculadora está temporariamente ocupada. Tente novamente em instantes ou envie sua solicitação.',changed:'Atualizando sua estimativa…',ready:'Sua estimativa está pronta.',contact:'Sem cadastro · Sem pagamento'},
     es:{title:'Estimación de precio instantánea',sub:'Tu precio se actualiza automáticamente al elegir la prenda, estampados y tallas.',button:'Reintentar estimación',loading:'Comprobando disponibilidad y calculando tu precio…',unit:'Precio estimado por prenda',total:'Subtotal estimado',pieces:'prendas',note:'No incluye impuestos ni envío. El precio final depende de la aprobación del arte, disponibilidad y detalles del pedido. No se cobra ningún pago aquí.',select:'Primero selecciona una prenda compatible y su color.',qty:'Introduce un total de 12 a 500 prendas para una estimación instantánea.',print:'Selecciona al menos una posición de impresión.',manual:'Esta configuración requiere una cotización personalizada. Puedes enviar tu solicitud abajo.',stock:'No se pudo confirmar esta combinación de color o talla. Elige otra opción o solicita una cotización personalizada.',retry:'La calculadora está temporalmente ocupada. Inténtalo de nuevo o envía tu solicitud.',changed:'Actualizando tu estimación…',ready:'Tu estimación está lista.',contact:'Sin registro · Sin pago'}
   };
   const t=dictionary[lang]||dictionary.en;
+  const productionText={
+    en:{heading:'Estimated production completion',standard:'Standard · 10 working days',manual:'For orders over 100 pieces, our team will contact you to confirm the production deadline.',rush:'⚡ Need it sooner? Rush production',cancel:'Use standard production',date:'Choose your requested completion date',placeholder:'Select a date',business:'working day(s)',fee:'Rush fee (per order)',total:'Estimated total',summary:'Production',pending:'Select a rush date',confirm:'Special colors and models are subject to garment availability. Production completion is separate from shipping transit.',working:'Monday–Saturday, excluding Sundays and federal holidays.',upTo:'Rush production is available for up to 100 pieces.',standardShort:'Standard',rushShort:'Rush',agent:'Team will confirm',free:'No extra fee'},
+    pt:{heading:'Previsão de conclusão da produção',standard:'Padrão · 10 dias úteis',manual:'Para pedidos acima de 100 peças, nossa equipe entrará em contato para confirmar o prazo de produção.',rush:'⚡ Precisa mais rápido? Rush Fee',cancel:'Usar produção padrão',date:'Escolha a data de conclusão desejada',placeholder:'Selecione uma data',business:'dia(s) útil(eis)',fee:'Rush Fee (por pedido)',total:'Total estimado',summary:'Produção',pending:'Escolha a data de urgência',confirm:'Modelos e cores especiais estão sujeitos à disponibilidade. A data de produção não inclui o prazo da transportadora.',working:'Segunda a sábado, exceto domingos e feriados federais.',upTo:'Rush Fee disponível para pedidos de até 100 peças.',standardShort:'Padrão',rushShort:'Rush',agent:'Equipe confirmará',free:'Sem taxa adicional'},
+    es:{heading:'Fecha estimada de finalización de producción',standard:'Estándar · 10 días hábiles',manual:'Para pedidos de más de 100 prendas, nuestro equipo se comunicará contigo para confirmar el plazo de producción.',rush:'⚡ ¿Lo necesitas antes? Producción urgente',cancel:'Usar producción estándar',date:'Elige la fecha de finalización deseada',placeholder:'Selecciona una fecha',business:'día(s) hábil(es)',fee:'Cargo urgente (por pedido)',total:'Total estimado',summary:'Producción',pending:'Selecciona la fecha urgente',confirm:'Los modelos y colores especiales están sujetos a disponibilidad. La fecha de producción no incluye el plazo de transporte.',working:'Lunes a sábado, excepto domingos y festivos federales.',upTo:'Servicio urgente disponible para pedidos de hasta 100 prendas.',standardShort:'Estándar',rushShort:'Urgente',agent:'El equipo confirmará',free:'Sin cargo adicional'}
+  }[lang]||{};
   const styles={'Gildan 64000 Softstyle':'64000','Next Level 6210 CVC':'6210','Team 365 TT11 Performance':'TT11','Team 365 TT11L Long Sleeve':'TT11L','Team 365 TT21 Polo':'TT21'};
   const sizes=['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
   const currency=new Intl.NumberFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{style:'currency',currency:'USD'});
   box.setAttribute('translate','no');
-  box.innerHTML='<button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
+  box.innerHTML='<div id="oct-production-summary" class="oct-production-summary"><small></small><strong></strong></div><div id="oct-rush-summary-fee" class="oct-production-summary" hidden><small></small><strong></strong></div><button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div><div id="oct-rush-row" hidden><small id="oct-rush-label"></small><strong id="oct-rush-fee"></strong></div><div id="oct-rush-total-row" hidden><small id="oct-rush-total-label"></small><strong id="oct-rush-total"></strong></div></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
   const set=(selector,value)=>box.querySelector(selector).textContent=value;
   set('#oct-price-calculate',t.button);
   set('.oct-price-unit-label',t.unit);set('.oct-price-total-label',t.total);
   set('.oct-price-note',t.note);set('.oct-price-contact',t.contact);
   const button=box.querySelector('#oct-price-calculate'),msg=box.querySelector('#oct-price-message'),result=box.querySelector('.oct-price-result');
+  const pt=productionText.heading?productionText:productionTextFallback();
+  function productionTextFallback(){return {heading:'Estimated production completion',standard:'Standard · 10 working days',manual:'Our team will confirm lead time for orders over 100 pieces.',rush:'⚡ Rush production',cancel:'Use standard production',date:'Choose completion date',placeholder:'Select a date',business:'working day(s)',fee:'Rush fee (per order)',total:'Estimated total',summary:'Production',pending:'Select a date',confirm:'Availability subject to confirmation. Shipping transit is separate.',working:'Monday–Saturday, excluding Sundays and federal holidays.',upTo:'Up to 100 pieces.',standardShort:'Standard',rushShort:'Rush',agent:'Team will confirm',free:'No extra fee'}}
+  const productionBox=document.getElementById('oct-production'),controls=document.getElementById('oct-production-controls');
+  const dateField=form.elements.need_by,modeField=form.elements.production_mode;
+  const dateFormat=new Intl.DateTimeFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+  const showDate=s=>s?dateFormat.format(new Date(s+'T12:00:00Z')):'';
+  let rushOn=false,rushChoice='',productionPlan=null,baseEstimate=null,calendarStart='';
+  if(controls){
+    controls.innerHTML='<h3 class="oct-production-title"></h3><div class="oct-production-current"><strong></strong><span></span></div><button type="button" class="btn btn-outline btn-sm oct-rush-toggle" aria-pressed="false"></button><div class="oct-rush-dates" hidden><label for="oct-rush-date"></label><select id="oct-rush-date" disabled></select><small class="oct-production-fee"></small></div><p class="oct-production-calendar-note"></p><p class="oct-production-stock-note"></p>';
+    controls.querySelector('.oct-production-title').textContent=pt.heading;
+    controls.querySelector('label[for="oct-rush-date"]').textContent=pt.date;
+    controls.querySelector('.oct-production-calendar-note').textContent=pt.working;
+    controls.querySelector('.oct-production-stock-note').textContent=pt.confirm;
+    controls.querySelector('.oct-rush-toggle').addEventListener('click',()=>{rushOn=!rushOn;rushChoice='';updateProduction();});
+    controls.querySelector('#oct-rush-date').addEventListener('change',e=>{rushChoice=e.target.value;updateProduction();});
+  }
+  set('#oct-rush-label',pt.fee);set('#oct-rush-total-label',pt.total);
+  const summary=box.querySelector('#oct-production-summary');
+  summary.querySelector('small').textContent=pt.summary;
+  const fallbackFee=box.querySelector('#oct-rush-summary-fee');fallbackFee.querySelector('small').textContent=pt.fee;
+  function currentQty(){return [...form.querySelectorAll('input[name^="size-"]')].reduce((n,f)=>n+(!f.disabled?Number(f.value||0):0),0)}
+  function renderTotals(){
+    const rush=productionPlan?.mode==='rush'&&productionPlan.fee>0;
+    fallbackFee.hidden=!rush||!!baseEstimate;if(rush)fallbackFee.querySelector('strong').textContent=currency.format(productionPlan.fee);
+    box.querySelector('#oct-rush-row').hidden=!rush;
+    box.querySelector('#oct-rush-total-row').hidden=!rush;
+    if(rush){set('#oct-rush-fee',currency.format(productionPlan.fee));set('#oct-rush-total',baseEstimate?currency.format(baseEstimate.subtotal+productionPlan.fee):'—');}
+  }
+  function updateProduction(){
+    if(!controls||!dateField||!modeField)return;
+    const qty=currentQty(),start=OCTProduction.localDate(),large=qty>100;
+    if(large){rushOn=false;rushChoice='';}
+    const select=controls.querySelector('#oct-rush-date'),toggle=controls.querySelector('.oct-rush-toggle'),dateWrap=controls.querySelector('.oct-rush-dates');
+    if(calendarStart!==start){
+      calendarStart=start;
+      select.replaceChildren(new Option(pt.placeholder,''));
+      for(let days=1;days<=5;days++){const day=OCTProduction.addWork(start,days);select.add(new Option(showDate(day)+' · '+days+' '+pt.business+' · '+currency.format(OCTProduction.FEES[days]),day));}
+      if(![...select.options].some(x=>x.value===rushChoice))rushChoice='';
+    }
+    select.value=rushChoice;toggle.hidden=large;toggle.textContent=rushOn?pt.cancel:pt.rush;toggle.setAttribute('aria-pressed',rushOn?'true':'false');
+    dateWrap.hidden=!rushOn;select.disabled=!rushOn;select.required=rushOn;
+    productionPlan=large?OCTProduction.plan(101,'standard','',start):rushOn?OCTProduction.plan(Math.max(12,Math.round(qty||0)),'rush',rushChoice,start):OCTProduction.plan(Math.max(12,Math.round(qty||0)),'standard','',start);
+    modeField.value=large?'manual':rushOn?'rush':'standard';
+    dateField.value=productionPlan.date||'';
+    const current=controls.querySelector('.oct-production-current');
+    current.querySelector('strong').textContent=large?pt.manual:rushOn?(productionPlan.date?showDate(productionPlan.date):pt.pending):showDate(productionPlan.date);
+    current.querySelector('span').textContent=large?'':rushOn?(productionPlan.days?productionPlan.days+' '+pt.business:''):pt.standard+' · '+pt.free;
+    controls.querySelector('.oct-production-fee').textContent=rushOn&&productionPlan.fee?pt.fee+': '+currency.format(productionPlan.fee):'';
+    summary.querySelector('strong').textContent=large?pt.agent:rushOn?(productionPlan.date?pt.rushShort+' · '+showDate(productionPlan.date):pt.pending):pt.standardShort+' · '+showDate(productionPlan.date);
+    renderTotals();
+  }
   let revision=0,active=null,timer=null,lastKey='',lastStatus='';
   function selections(){
     const product=form.elements.product?.value,style=styles[product],color=form.elements.color?.value?.trim();
@@ -35,11 +128,12 @@
     return {payload:{style,color,items,front,back},qty,error,key:JSON.stringify([product,color,items,front,back])};
   }
   function schedule(force=false){
+    updateProduction();
     const info=selections();
     if(!force&&info.key===lastKey)return;
     revision++;const seq=revision;
     clearTimeout(timer);if(active){active.abort();active=null;}
-    lastKey=info.key;lastStatus='';msg.classList.remove('oct-price-ready');result.hidden=true;button.hidden=true;button.disabled=false;button.textContent=t.button;
+    lastKey=info.key;lastStatus='';baseEstimate=null;renderTotals();msg.classList.remove('oct-price-ready');result.hidden=true;button.hidden=true;button.disabled=false;button.textContent=t.button;
     if(info.error){msg.textContent=info.error;return;}
     msg.textContent=t.changed;timer=setTimeout(()=>calculate(info,seq),800);
   }
@@ -57,6 +151,7 @@
         failure(known||t.retry,!known);return;
       }
       if(data.quantity!==info.qty||data.currency!=='USD'||!Number.isFinite(data.unitPrice)||data.unitPrice<=0||!Number.isFinite(data.subtotal)||Math.abs(data.subtotal-data.unitPrice*info.qty)>.011){failure(t.retry,true);return;}
+      baseEstimate=data;renderTotals();
       set('#oct-price-unit',currency.format(data.unitPrice));
       set('#oct-price-total',currency.format(data.subtotal));
       set('#oct-price-quantity',info.qty+' '+t.pieces);
@@ -69,7 +164,9 @@
   form.addEventListener('change',e=>{if(relevant(e))schedule();});
   form.addEventListener('oct:colorchange',()=>schedule());
   form.addEventListener('oct:artwork-state',()=>schedule());
-  form.addEventListener('reset',()=>queueMicrotask(()=>schedule(true)));
+  form.addEventListener('reset',()=>queueMicrotask(()=>{rushOn=false;rushChoice='';schedule(true)}));
+  form.addEventListener('submit',()=>updateProduction(),true);
+  window.addEventListener('focus',()=>updateProduction());
   button.addEventListener('click',()=>schedule(true));
   schedule();
 })();

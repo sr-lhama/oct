@@ -58,3 +58,25 @@
 .quote-sidebar .oct-request-actions .oct-request-send{margin-top:10px}
 .quote-sidebar .oct-request-actions .oct-request-send .btn{min-height:44px;padding:11px 14px}
 @media(max-width:900px){.quote-sidebar{padding:18px}}
+
+/* Production dates, independent of delivery transit. */
+.oct-production{margin:14px 0 18px;padding:16px 18px;border:1px solid #d5e8f3;border-radius:13px;background:#f6fbff}
+.oct-production .oct-production-title{font-size:16px;margin:0 0 10px;color:#091a35}
+.oct-production .oct-production-current{display:flex;flex-wrap:wrap;gap:5px 14px;align-items:center;margin-bottom:11px}
+.oct-production .oct-production-current strong{font-size:16px;color:#087cab}
+.oct-production .oct-production-current span{font-size:12px;color:#406078}
+.oct-production .oct-rush-toggle{margin:0 0 9px;min-height:41px}
+.oct-production .oct-rush-toggle[hidden],.oct-production .oct-rush-dates[hidden]{display:none}
+.oct-production .oct-rush-dates{display:grid;gap:5px;margin-bottom:9px}
+.oct-production .oct-rush-dates label{font-size:12px;font-weight:700}
+.oct-production .oct-rush-dates select{width:100%}
+.oct-production .oct-production-fee{color:#087cab;font-size:12px;font-weight:800}
+.oct-production .oct-production-calendar-note,.oct-production .oct-production-stock-note{margin:4px 0;color:#52677c;font-size:12px;line-height:1.45}
+.quote-sidebar .oct-production-summary{display:flex;justify-content:space-between;align-items:flex-start;gap:7px;padding:4px 0 8px;border-bottom:1px solid #d0e6ed;margin-bottom:5px;font-size:12px}
+.quote-sidebar .oct-production-summary small{font-size:12px;color:#43536a}
+.quote-sidebar .oct-production-summary strong{color:#087cab;text-align:right;font-size:12px}
+#oct-public-pricing .oct-price-result>div[hidden]{display:none!important}
+.quote-sidebar #oct-public-pricing #oct-rush-total-row strong{font-size:22px}
+
+.quote-sidebar #oct-public-pricing #oct-price-total{font-size:23px}
+.quote-sidebar #oct-public-pricing #oct-rush-summary-fee[hidden]{display:none}
