@@ -14,9 +14,9 @@
   const sizes=['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
   const currency=new Intl.NumberFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{style:'currency',currency:'USD'});
   box.setAttribute('translate','no');
-  box.innerHTML='<div class="oct-price-kicker">OCT SMART PRICING</div><h3 class="oct-price-heading"></h3><p class="oct-price-intro"></p><button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
+  box.innerHTML='<button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
   const set=(selector,value)=>box.querySelector(selector).textContent=value;
-  set('.oct-price-heading',t.title);set('.oct-price-intro',t.sub);set('#oct-price-calculate',t.button);
+  set('#oct-price-calculate',t.button);
   set('.oct-price-unit-label',t.unit);set('.oct-price-total-label',t.total);
   set('.oct-price-note',t.note);set('.oct-price-contact',t.contact);
   const button=box.querySelector('#oct-price-calculate'),msg=box.querySelector('#oct-price-message'),result=box.querySelector('.oct-price-result');
@@ -39,7 +39,7 @@
     if(!force&&info.key===lastKey)return;
     revision++;const seq=revision;
     clearTimeout(timer);if(active){active.abort();active=null;}
-    lastKey=info.key;lastStatus='';result.hidden=true;button.hidden=true;button.disabled=false;button.textContent=t.button;
+    lastKey=info.key;lastStatus='';msg.classList.remove('oct-price-ready');result.hidden=true;button.hidden=true;button.disabled=false;button.textContent=t.button;
     if(info.error){msg.textContent=info.error;return;}
     msg.textContent=t.changed;timer=setTimeout(()=>calculate(info,seq),800);
   }
@@ -60,7 +60,7 @@
       set('#oct-price-unit',currency.format(data.unitPrice));
       set('#oct-price-total',currency.format(data.subtotal));
       set('#oct-price-quantity',info.qty+' '+t.pieces);
-      msg.textContent=t.ready;lastStatus='ready';result.hidden=false;
+      msg.textContent=t.ready;msg.classList.add('oct-price-ready');lastStatus='ready';result.hidden=false;
     }catch{if(seq===revision)failure(t.retry,true);}
     finally{clearTimeout(timeout);if(seq===revision)active=null;}
   }
