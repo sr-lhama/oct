@@ -12,3 +12,31 @@
 #oct-public-pricing .oct-price-contact{font-size:12px;font-weight:800;color:#087cab;margin-bottom:0}
 #estimate-start{scroll-margin-top:130px}
 @media(max-width:420px){#oct-public-pricing{padding:16px}#oct-public-pricing .oct-price-result{grid-template-columns:1fr}#oct-public-pricing h3{font-size:22px}}
+
+/* Price and confirmation live in the order summary, not in the main form. */
+.quote-sidebar .oct-checkout-summary .oct-summary h3{margin:0 0 8px}
+.quote-sidebar .oct-summary ul.oct-summary-list{padding-left:0;margin:8px 0 0}
+.quote-sidebar .oct-summary-list li{margin-bottom:0;gap:10px;padding:8px 0;font-size:13px;line-height:1.4;align-items:flex-start}
+.quote-sidebar .oct-summary-list li strong{max-width:65%;overflow-wrap:anywhere}
+.quote-sidebar #oct-public-pricing{margin:16px 0 14px;padding:14px;border-radius:12px;box-shadow:none;background:#fff;border:1px solid #d0e6ed}
+.quote-sidebar #oct-public-pricing .oct-price-kicker{font-size:10px}
+.quote-sidebar #oct-public-pricing h3{font-size:18px;line-height:1.25;margin:6px 0}
+.quote-sidebar #oct-public-pricing .oct-price-intro,.quote-sidebar #oct-public-pricing .oct-price-note{font-size:12px;line-height:1.5;margin:7px 0 9px}
+.quote-sidebar #oct-public-pricing #oct-price-message{font-size:12px;margin:5px 0;color:#40546d}
+.quote-sidebar #oct-public-pricing .oct-price-result{grid-template-columns:1fr;gap:4px;margin:8px 0}
+.quote-sidebar #oct-public-pricing .oct-price-result>div{padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:4px;border:0;border-bottom:1px solid #d0e6ed;border-radius:0;align-items:center}
+.quote-sidebar #oct-public-pricing .oct-price-result strong{font-size:20px;white-space:nowrap}
+.quote-sidebar #oct-public-pricing .oct-price-result>div:last-child strong{font-size:23px}
+.quote-sidebar #oct-public-pricing .oct-price-result>div:last-child span{grid-column:1/-1}
+.quote-sidebar #oct-public-pricing #oct-price-calculate[hidden]{display:none}
+.quote-sidebar .oct-request-actions .notice{padding:12px;font-size:12px;line-height:1.5}
+.quote-sidebar .oct-request-actions .oct-policy-consent{display:flex;gap:8px;align-items:flex-start;line-height:1.55;font-size:12px;margin:12px 0 8px}
+.quote-sidebar .oct-request-actions .oct-policy-consent input[type="checkbox"]{display:block;flex:0 0 17px!important;position:static;width:17px!important;height:17px!important;min-width:17px;margin:3px 0 0;padding:0}
+.quote-sidebar .oct-request-actions .oct-consent-copy{min-width:0;flex:1;white-space:normal}
+.quote-sidebar .oct-request-actions .oct-consent-copy a{display:inline!important;word-break:normal;white-space:normal}
+.quote-sidebar .oct-request-actions .oct-request-send{margin-top:13px}
+.quote-sidebar .oct-request-actions .oct-request-send .btn{width:100%;justify-content:center}
+.quote-sidebar .oct-request-actions .form-result{overflow-wrap:anywhere;padding:12px}
+.quote-sidebar .oct-sidebar-support{margin-top:18px}
+@media(min-width:901px){.quote-sidebar{position:sticky;top:105px;max-height:calc(100vh - 122px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b9d9ed transparent}}
+@media(max-width:900px){.quote-sidebar{position:static;max-height:none;overflow:visible}.quote-sidebar #oct-public-pricing .oct-price-result>div{grid-template-columns:1fr auto}}

@@ -74,8 +74,8 @@
     if (notesField && designCode && Object.prototype.hasOwnProperty.call(designTemplates, designCode) && !notesField.value.trim()) {
       notesField.value = 'Selected school design: ' + designCode + ' — ' + designTemplates[designCode] + '\nSchool/team name: \nPreferred design colors: \nCustomization (names/numbers/year): ';
     }
-    const result = quote.querySelector('[data-form-result]');
-    const submit = quote.querySelector('[type="submit"]');
+    const result = document.querySelector('.oct-request-actions [data-form-result]');
+    const submit = document.getElementById('octQuoteSubmit');
     const label = submit.innerHTML;
     const sizes = [...quote.querySelectorAll('input[name^="size-"]')];
     for (const field of sizes) {
