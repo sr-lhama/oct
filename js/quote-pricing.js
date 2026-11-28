@@ -56,7 +56,7 @@ const OCTProduction=(()=>{
   const sizes=['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
   const currency=new Intl.NumberFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{style:'currency',currency:'USD'});
   box.setAttribute('translate','no');
-  box.innerHTML='<div id="oct-production-summary" class="oct-production-summary"><small></small><strong></strong></div><div id="oct-rush-summary-fee" class="oct-production-summary" hidden><small></small><strong></strong></div><button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div><div id="oct-rush-row" hidden><small id="oct-rush-label"></small><strong id="oct-rush-fee"></strong></div><div id="oct-rush-total-row" hidden><small id="oct-rush-total-label"></small><strong id="oct-rush-total"></strong></div></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
+  box.innerHTML='<div id="oct-production-summary" class="oct-production-summary"><small></small><strong></strong></div><div id="oct-rush-summary-fee" class="oct-production-summary" hidden><small></small><strong></strong></div><button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div><div id="oct-rush-row" hidden><small id="oct-rush-label"></small><strong id="oct-rush-fee"></strong></div><div id="oct-rush-total-row" hidden><small id="oct-rush-total-label"></small><strong id="oct-rush-total"></strong></div></div><div id="oct-volume-offer" class="oct-volume-offer" hidden><p id="oct-volume-suggestion" hidden></p><button type="button" class="oct-volume-open"></button></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
   const set=(selector,value)=>box.querySelector(selector).textContent=value;
   set('#oct-price-calculate',t.button);
   set('.oct-price-unit-label',t.unit);set('.oct-price-total-label',t.total);
@@ -113,6 +113,89 @@ const OCTProduction=(()=>{
     summary.querySelector('strong').textContent=large?pt.agent:rushOn?(productionPlan.date?pt.rushShort+' · '+showDate(productionPlan.date):pt.pending):pt.standardShort+' · '+showDate(productionPlan.date);
     renderTotals();
   }
+  const volumeWords={
+    en:{title:'Compare prices by quantity',open:'View quantity options',pieces:'pieces',each:'per piece',save:'Save',suggest:'Increase your order to',for:'for',qty:'Quantity / size mix',unit:'Unit price',total:'Subtotal',economy:'Savings per piece',current:'Current order',loading:'Checking prices and stock…',none:'No lower-price options are currently available.',note:'These are estimates using roughly the same size proportions. Your order and sizes are not changed automatically. Taxes, shipping and Rush fees are separate; our team confirms lead times over 100 pieces.',close:'Close'},
+    pt:{title:'Compare preços por quantidade',open:'Ver opções por quantidade',pieces:'peças',each:'por peça',save:'Economize',suggest:'Aumente seu pedido para',for:'por',qty:'Quantidade / tamanhos',unit:'Preço unitário',total:'Subtotal',economy:'Economia por peça',current:'Pedido atual',loading:'Consultando preços e estoque…',none:'Não há opções com preço unitário menor disponíveis no momento.',note:'Simulação mantendo aproximadamente a proporção dos tamanhos. Seu pedido e tamanhos não são alterados automaticamente. Impostos, frete e Rush Fee são separados; acima de 100 peças, a equipe confirma o prazo.',close:'Fechar'},
+    es:{title:'Compara precios por cantidad',open:'Ver opciones por cantidad',pieces:'prendas',each:'por prenda',save:'Ahorra',suggest:'Aumenta tu pedido a',for:'por',qty:'Cantidad / tallas',unit:'Precio unitario',total:'Subtotal',economy:'Ahorro por prenda',current:'Pedido actual',loading:'Consultando precios y existencias…',none:'No hay opciones de menor precio unitario disponibles en este momento.',note:'Simulación manteniendo aproximadamente las proporciones de tallas. Tu pedido y tallas no cambian automáticamente. Impuestos, envío y cargo urgente se calculan aparte; para más de 100 prendas, el equipo confirma el plazo.',close:'Cerrar'}
+  };
+  const vt=volumeWords[lang]||volumeWords.en,tiers=[24,50,75,100,250,500];
+  const volumeOffer=box.querySelector('#oct-volume-offer'),volumeSuggestion=box.querySelector('#oct-volume-suggestion'),volumeOpen=volumeOffer.querySelector('.oct-volume-open');
+  volumeOpen.textContent=vt.open;
+  const volumeDialog=document.createElement('dialog');
+  volumeDialog.className='oct-volume-dialog';volumeDialog.setAttribute('translate','no');volumeDialog.setAttribute('aria-labelledby','oct-volume-title');
+  volumeDialog.innerHTML='<div class="oct-volume-dialog-head"><h3 id="oct-volume-title"></h3><button type="button" class="oct-volume-close" aria-label=""></button></div><div class="oct-volume-table-wrap"><table><thead><tr><th scope="col"></th><th scope="col"></th><th scope="col"></th><th scope="col"></th></tr></thead><tbody></tbody></table></div><p class="oct-volume-state" role="status" aria-live="polite"></p><p class="oct-volume-note"></p>';
+  document.body.appendChild(volumeDialog);
+  volumeDialog.querySelector('h3').textContent=vt.title;
+  const volumeClose=volumeDialog.querySelector('.oct-volume-close');volumeClose.textContent='× '+vt.close;volumeClose.setAttribute('aria-label',vt.close);
+  [...volumeDialog.querySelectorAll('th')].forEach((th,i)=>th.textContent=[vt.qty,vt.unit,vt.total,vt.economy][i]);
+  volumeDialog.querySelector('.oct-volume-note').textContent=vt.note;
+  const volumeBody=volumeDialog.querySelector('tbody'),volumeState=volumeDialog.querySelector('.oct-volume-state');
+  const percent=new Intl.NumberFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{style:'percent',maximumFractionDigits:1});
+  let volumeContext=null;
+  function clearVolume(){
+    if(volumeContext){for(const c of volumeContext.controllers)c.abort();}
+    volumeContext=null;volumeOffer.hidden=true;volumeSuggestion.hidden=true;volumeSuggestion.textContent='';
+    if(volumeDialog.open)volumeDialog.close();
+  }
+  function validVolume(data,target,ctx){
+    return data?.currency==='USD'&&data.quantity===target&&Number.isFinite(data.unitPrice)&&data.unitPrice>0&&Number.isFinite(data.subtotal)&&Math.abs(data.unitPrice*target-data.subtotal)<.011&&Array.isArray(data.items)&&data.items.length===ctx.payload.items.length&&new Set(data.items.map(x=>x.size)).size===data.items.length&&data.items.every(x=>ctx.payload.items.some(y=>y.size===x.size&&Number.isInteger(x.qty)&&x.qty>=y.qty))&&data.items.reduce((n,x)=>n+x.qty,0)===target;
+  }
+  const cheaper=(row,ctx)=>row&&Math.round((ctx.base.unitPrice-row.unitPrice)*100)>0;
+  async function loadVolume(ctx,target){
+    if(ctx!==volumeContext)return null;
+    if(ctx.cache.has(target))return ctx.cache.get(target);
+    if(ctx.pending.has(target))return ctx.pending.get(target);
+    const ctl=new AbortController();ctx.controllers.add(ctl);
+    const timer=setTimeout(()=>ctl.abort(),30000);
+    const work=(async()=>{
+      try{
+        const response=await fetch('https://xemugzorxsmzmuuiidgu.supabase.co/functions/v1/oct-public-pricing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...ctx.payload,volumeTarget:target}),signal:ctl.signal});
+        const data=await response.json();
+        if(ctx!==volumeContext)return null;
+        if(!response.ok||!validVolume(data,target,ctx)){if(response.status===409)ctx.cache.set(target,null);return null;}
+        ctx.cache.set(target,data);return data;
+      }catch{return null;}
+      finally{clearTimeout(timer);ctx.controllers.delete(ctl);ctx.pending.delete(target);}
+    })();
+    ctx.pending.set(target,work);return work;
+  }
+  function showSuggestion(ctx,row){
+    if(ctx!==volumeContext||!cheaper(row,ctx))return;
+    const saving=(Math.round(ctx.base.unitPrice*100)-Math.round(row.unitPrice*100))/100;
+    volumeSuggestion.textContent=vt.suggest+' '+row.quantity+' '+vt.pieces+' '+vt.for+' '+currency.format(row.unitPrice)+' '+vt.each+'. '+vt.save+' '+currency.format(saving)+' '+vt.each+'.';
+    volumeSuggestion.hidden=false;
+  }
+  function startVolume(info,data){
+    clearVolume();
+    const targets=tiers.filter(n=>n>info.qty);if(!targets.length)return;
+    const ctx={payload:info.payload,base:data,targets,controllers:new Set(),cache:new Map(),pending:new Map(),loading:false};
+    volumeContext=ctx;volumeOffer.hidden=false;
+    loadVolume(ctx,targets[0]).then(row=>showSuggestion(ctx,row));
+  }
+  function appendVolumeRow(row,ctx,current=false){
+    const tr=document.createElement('tr');if(current)tr.className='oct-volume-current';
+    const td=document.createElement('td'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=row.quantity+' '+vt.pieces;small.textContent=current?vt.current:row.items.map(x=>x.size+': '+x.qty).join(' · ');td.append(strong,small);tr.append(td);
+    const saving=Math.round((ctx.base.unitPrice-row.unitPrice)*100)/100;
+    for(const value of [currency.format(row.unitPrice),currency.format(row.subtotal),current?'—':currency.format(saving)+' ('+percent.format(saving/ctx.base.unitPrice)+')']){const cell=document.createElement('td');cell.textContent=value;tr.append(cell);}
+    volumeBody.append(tr);
+  }
+  volumeOpen.addEventListener('click',async()=>{
+    const ctx=volumeContext;if(!ctx)return;
+    if(!volumeDialog.open)volumeDialog.showModal();
+    if(ctx.loading)return;
+    ctx.loading=true;volumeBody.replaceChildren();appendVolumeRow(ctx.base,ctx,true);volumeState.textContent=vt.loading;
+    let count=0;
+    try{
+      for(const target of ctx.targets){
+        const row=await loadVolume(ctx,target);
+        if(ctx!==volumeContext||!volumeDialog.open)break;
+        if(cheaper(row,ctx)){appendVolumeRow(row,ctx);count++;if(volumeSuggestion.hidden)showSuggestion(ctx,row);}
+      }
+      if(ctx===volumeContext&&volumeDialog.open)volumeState.textContent=count?'':vt.none;
+    }finally{ctx.loading=false;}
+  });
+  volumeClose.addEventListener('click',()=>volumeDialog.close());
+  volumeDialog.addEventListener('click',e=>{if(e.target===volumeDialog)volumeDialog.close()});
   let revision=0,active=null,timer=null,lastKey='',lastStatus='';
   function selections(){
     const product=form.elements.product?.value,style=styles[product],color=form.elements.color?.value?.trim();
@@ -133,7 +216,7 @@ const OCTProduction=(()=>{
     if(!force&&info.key===lastKey)return;
     revision++;const seq=revision;
     clearTimeout(timer);if(active){active.abort();active=null;}
-    lastKey=info.key;lastStatus='';baseEstimate=null;renderTotals();msg.classList.remove('oct-price-ready');result.hidden=true;button.hidden=true;button.disabled=false;button.textContent=t.button;
+    lastKey=info.key;lastStatus='';baseEstimate=null;clearVolume();renderTotals();msg.classList.remove('oct-price-ready');result.hidden=true;button.hidden=true;button.disabled=false;button.textContent=t.button;
     if(info.error){msg.textContent=info.error;return;}
     msg.textContent=t.changed;timer=setTimeout(()=>calculate(info,seq),800);
   }
@@ -155,7 +238,7 @@ const OCTProduction=(()=>{
       set('#oct-price-unit',currency.format(data.unitPrice));
       set('#oct-price-total',currency.format(data.subtotal));
       set('#oct-price-quantity',info.qty+' '+t.pieces);
-      msg.textContent=t.ready;msg.classList.add('oct-price-ready');lastStatus='ready';result.hidden=false;
+      msg.textContent=t.ready;msg.classList.add('oct-price-ready');lastStatus='ready';result.hidden=false;startVolume(info,data);
     }catch{if(seq===revision)failure(t.retry,true);}
     finally{clearTimeout(timeout);if(seq===revision)active=null;}
   }

@@ -96,3 +96,24 @@
 .oct-draft-resume .oct-draft-discard{background:transparent;border:0;color:#52677c;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;padding:7px}
 
 .oct-draft-actions .oct-draft-quick-resume{width:100%;justify-content:center;margin-top:6px;font-size:12px}.oct-draft-actions .oct-draft-quick-resume[hidden]{display:none!important}
+
+/* Quantity savings: compact in the summary, with a full, non-editing comparison dialog. */
+.oct-volume-offer[hidden],.oct-volume-offer [hidden]{display:none!important}
+.oct-volume-offer{border:1px solid #c7e5d2;border-radius:9px;background:#f0faf3;margin:8px 0;padding:8px 9px;font-size:11.5px;line-height:1.4;color:#18613b}
+.oct-volume-offer p{margin:0 0 5px;font-weight:700;color:#18613b}
+.oct-volume-open{border:0;background:transparent;color:#087cab;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;padding:3px 0;text-align:left}
+.oct-volume-dialog{width:min(690px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #cfe0e9;border-radius:16px;padding:20px;background:#fff;color:#091a35;box-shadow:0 20px 70px #091a3540}
+.oct-volume-dialog::backdrop{background:#091a3575}
+.oct-volume-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.oct-volume-dialog-head h3{font-size:20px;line-height:1.3;margin:0}
+.oct-volume-close{background:#f0f9ff;border:1px solid #cfe0e9;border-radius:8px;padding:8px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.oct-volume-table-wrap{overflow-x:auto}
+.oct-volume-dialog table{width:100%;border-collapse:collapse;text-align:left;font-size:12px;min-width:365px}
+.oct-volume-dialog th,.oct-volume-dialog td{padding:10px 7px;border-bottom:1px solid #e1eaf0;vertical-align:top}
+.oct-volume-dialog th{background:#f1f8fb;font-weight:700}
+.oct-volume-dialog td:not(:first-child){white-space:nowrap}
+.oct-volume-dialog td small{display:block;margin-top:3px;color:#52677c;font-size:10px}
+.oct-volume-dialog td:last-child{color:#18613b;font-weight:700}
+.oct-volume-dialog .oct-volume-current{background:#f8fafc}
+.oct-volume-state,.oct-volume-note{font-size:12px;line-height:1.5;color:#52677c;margin:12px 0 0}
+@media(max-width:500px){.oct-volume-dialog{padding:14px}.oct-volume-dialog th,.oct-volume-dialog td{padding:8px 5px}.oct-volume-dialog-head h3{font-size:18px}}
