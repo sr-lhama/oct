@@ -1539,5 +1539,11 @@
   "For garments with a chest pocket": "Para peças com bolso no peito",
   "Front file attached: {file}": "Arquivo da frente anexado: {file}",
   "Back file attached: {file}": "Arquivo das costas anexado: {file}",
-  "PDF saved with the request; shirt preview uses PNG or JPG.": "O PDF acompanha a solicitação. A prévia usa PNG ou JPG."
+  "PDF saved with the request; shirt preview uses PNG or JPG.": "O PDF acompanha a solicitação. A prévia usa PNG ou JPG.",
+  "Get an instant price estimate": "Obtenha uma estimativa de preço instantânea",
+  "Know your price before ordering.": "Saiba o preço antes de fazer o pedido.",
+  "Choose your apparel, print locations and quantity for an instant estimate.": "Escolha o vestuário, as posições de estampa e a quantidade para uma estimativa instantânea.",
+  "Select your garment and sizes to calculate your price before sending the request.": "Selecione o modelo e os tamanhos para calcular o preço antes de enviar a solicitação.",
+  "Compact square back": "Costas quadradas compactas",
+  "Medium square back": "Costas quadradas médias"
 }

@@ -49,6 +49,8 @@ on:
       - 'js/garment-catalog.js'
       - 'js/gildan-64000.js'
       - 'js/quote-site.js'
+      - 'js/quote-pricing.js'
+      - 'css/quote-pricing.css'
 permissions:
   contents: read
 concurrency:
@@ -78,6 +80,7 @@ jobs:
 
           files = [
               "css/quote-artwork.css", "js/quote-print-positions.js",
+              "js/quote-pricing.js", "css/quote-pricing.css",
               "js/artwork.js", "js/garment-catalog.js",
               "js/gildan-64000.js", "js/quote-site.js",
               "css/page-refresh.css", "js/product-banner.js", "js/locale-es.json", "js/locale-pt.json",

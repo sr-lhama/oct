@@ -1,0 +1,14 @@
+#oct-public-pricing{margin:24px 0;padding:22px;border-radius:18px;background:linear-gradient(135deg,#f0f9ff,#fdf4fb);border:1px solid #b9d9ed;box-shadow:0 6px 18px rgba(9,26,53,.06);scroll-margin-top:110px;color:#091a35}
+#oct-public-pricing .oct-price-kicker{font-size:11px;letter-spacing:.14em;font-weight:900;color:#087cab}
+#oct-public-pricing h3{font-size:25px;line-height:1.18;margin:8px 0}
+#oct-public-pricing .oct-price-intro,#oct-public-pricing .oct-price-note{font-size:14px;line-height:1.55;margin:10px 0 14px}
+#oct-public-pricing #oct-price-calculate{width:100%;justify-content:center;margin:5px 0 8px}
+#oct-public-pricing #oct-price-message{font-size:13px;font-weight:700;line-height:1.5;min-height:1.5em;margin:6px 0}
+#oct-public-pricing .oct-price-result{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#oct-public-pricing .oct-price-result[hidden]{display:none}
+#oct-public-pricing .oct-price-result>div{background:#fff;border:1px solid #d0e6ed;border-radius:12px;padding:14px;display:grid;gap:4px}
+#oct-public-pricing .oct-price-result small,#oct-public-pricing .oct-price-result span{font-size:12px;color:#43536a}
+#oct-public-pricing .oct-price-result strong{font-size:clamp(22px,4vw,32px);font-weight:900;color:#087cab;overflow-wrap:anywhere}
+#oct-public-pricing .oct-price-contact{font-size:12px;font-weight:800;color:#087cab;margin-bottom:0}
+#estimate-start{scroll-margin-top:130px}
+@media(max-width:420px){#oct-public-pricing{padding:16px}#oct-public-pricing .oct-price-result{grid-template-columns:1fr}#oct-public-pricing h3{font-size:22px}}

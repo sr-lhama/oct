@@ -3,8 +3,8 @@
   const front = [
     { name: 'Full front', inches: [12, 12], center: [50, 43] },
     { name: 'Upper chest', inches: [12, 4], center: [50, 36] },
-    { name: 'Right chest', inches: [4, 4], center: [36, 28] },
-    { name: 'Left chest', inches: [4, 4], center: [64, 28] },
+    { name: 'Right chest', inches: [3.5, 3.5], center: [36, 28] },
+    { name: 'Left chest', inches: [3.5, 3.5], center: [64, 28] },
     { name: 'Lower left (front view)', inches: [5, 5], center: [32, 79] },
     { name: 'Lower right (front view)', inches: [5, 5], center: [68, 79] },
     { name: 'Vertical left (front view)', inches: [3, 12], center: [31, 66] },
@@ -13,7 +13,7 @@
     { name: 'Above pocket', inches: [4, 3], center: [64, 29], note: 'For garments with a chest pocket' },
   ];
   const back = [
-    { name: 'Center back', inches: [12, 12], center: [50, 38] },
+    { name: 'Center back', inches: [11, 11], center: [50, 38] },
     { name: 'Top back', inches: [12, 4], center: [50, 26] },
     { name: 'Vertical back right', inches: [3, 12], center: [31, 66] },
     { name: 'Vertical back left', inches: [3, 12], center: [69, 66] },
@@ -27,6 +27,8 @@
     back: [
       { name: 'Below collar', inches: [4, 2], center: [50, 22] },
       { name: 'Small back', inches: [6, 6], center: [50, 37] },
+      { name: 'Compact square back', inches: [10, 10], center: [50, 43] },
+      { name: 'Medium square back', inches: [10.5, 10.5], center: [50, 43] },
       { name: 'Medium back', inches: [8, 10], center: [50, 43] },
       { name: 'Full back', inches: [10, 12], center: [50, 47] },
       { name: 'Custom back size', inches: [8, 10], center: [50, 47] },
