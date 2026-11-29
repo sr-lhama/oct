@@ -186,6 +186,7 @@
       submit.textContent = 'Sending request…';
       show('', '');
       try {
+        if(window.octDesignStudio)await window.octDesignStudio.prepare(data);
         const response = await fetch(quote.action, {method:'POST', body:data});
         const receipt = await response.json();
         if (!response.ok || !receipt.request_id) throw new Error(receipt.error || 'Please try again.');

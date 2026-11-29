@@ -9,7 +9,7 @@
     es:{save:'Guardar y continuar después',resume:'Continuar cotización guardada',discard:'Eliminar borrador guardado',title:'Tienes una cotización guardada',savedAt:'Guardado el',help:'Guardado en este navegador durante 30 días, incluidos tus datos y diseños. No se envía ninguna solicitud. Evita dispositivos compartidos.',saved:'Borrador guardado. Regresa a esta página en este navegador para continuar.',restored:'Borrador restaurado. Revisa la cotización actualizada antes de enviarla.',missing:'No se pudieron restaurar algunas opciones o diseños. Revisa las selecciones y adjunta los archivos faltantes.',rush:'La fecha urgente anterior ya no está disponible. Elige una nueva.',discarded:'Borrador guardado eliminado.',confirm:'¿Eliminar la cotización guardada en este navegador?',storage:'No se pudo guardar o abrir el borrador en este navegador. Comprueba la configuración de almacenamiento.',loading:'Abriendo borrador…',catalog:'El catálogo todavía se está cargando. Intenta continuar en un momento.',files:'Los diseños deben ser PNG, JPG o PDF y sumar hasta 10 MB.'}
   };
   const t=messages[lang]||messages.en;
-  const fields=['name','company','email','phone','product','color','front','back','artwork_option','delivery','shipping_street','shipping_unit','shipping_city','shipping_state','shipping_zip','notes','production_mode','need_by',...['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL','One Size'].map(s=>'size-'+s)];
+  const fields=['name','company','email','phone','product','color','front','back','artwork_option','delivery','shipping_street','shipping_unit','shipping_city','shipping_state','shipping_zip','notes','production_mode','need_by','design_studio',...['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL','One Size'].map(s=>'size-'+s)];
   const fileNames=['frontArtwork','backArtwork'];
   const DB='oct-quote-draft-v1',STORE='drafts',KEY='current',TTL=30*86400000,MAX=10*1024*1024;
   let record=null,busy=false,activeDraft=false,ready=false;
@@ -70,6 +70,7 @@
         if(input.disabled||!(saved.blob instanceof Blob)||saved.blob.size>MAX){missing=true;continue;}
         try{const file=new File([saved.blob],saved.name,{type:saved.type,lastModified:saved.lastModified});const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;change(input);if(!input.files.length)missing=true;}catch{missing=true;}
       }
+      if(form.elements.design_studio){form.elements.design_studio.value=v.design_studio||'{}';form.dispatchEvent(new CustomEvent('oct:restore-design'));}
       if(form.elements.consent)form.elements.consent.checked=false;
       activeDraft=true;banner.hidden=true;quick.hidden=true;
       say([t.restored,missing?t.missing:'',rushChanged?t.rush:''].filter(Boolean).join(' '),missing||rushChanged?'error':'ok');

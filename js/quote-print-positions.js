@@ -137,5 +137,5 @@
     marker.style.setProperty('--print-h', position.inches[1] * scale + '%');
   }
 
-  window.octQuotePositions = { setup, apply, dimensions, isCap, isCapPosition };
+  window.octQuotePositions = { setup, apply, dimensions, isCap, isCapPosition, get: (side,name) => capPositions[side]?.name === name ? capPositions[side] : [...(side === "front" ? front : back), ...(other[side] || [])].find(p => p.name === name) };
 })();
