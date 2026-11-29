@@ -302,7 +302,7 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
 .oct-llama-user{align-self:flex-end;background:#102749;color:white;border-bottom-right-radius:4px}
 .oct-llama-staff{display:block;color:#0085ad;font-weight:800;margin-bottom:4px}
 .oct-llama-action{display:block;color:#007ba3;text-decoration:none!important;font-weight:800;font-size:12px;border-top:1px solid #dce9f0;margin-top:8px;padding-top:8px}
-.oct-llama-chips{padding:8px 10px;display:flex;gap:5px;overflow-x:auto;flex:none;border-top:1px solid #e0edf4}
+.oct-llama-chips{padding:8px 10px;display:flex;gap:5px;flex-wrap:wrap;flex:none;border-top:1px solid #e0edf4}
 .oct-llama-chip{white-space:nowrap;border-radius:14px;border:1px solid #c6e3ef;background:#fff;color:#087a9c;font-size:11px!important;font-weight:700!important;padding:6px 10px}
 .oct-llama-status{font-size:11px;color:#48647d;margin:0;padding:0 12px}.oct-llama-status:not(:empty){padding:4px 12px}
 .oct-llama-form{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
