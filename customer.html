@@ -139,9 +139,9 @@ async function loadProofImage(card,force=false){
 document.querySelectorAll("[data-account-open]").forEach(link=>link.addEventListener("click",()=>{$(link.dataset.accountOpen).open=true}));
 async function refresh(){
  const [quotes,orders,estimateResponse,historyResponse]=await Promise.all([
-  sup.from("quote_requests").select("id,request_number,status,product,color,sizes,quantity,front_print,back_print,delivery,shipping_address,notes,created_at,file_paths,source_quote_id").order("created_at",{ascending:false}).limit(100),
+  sup.from("quote_requests").select("id,request_number,status,product,color,sizes,quantity,front_print,back_print,delivery,shipping_address,notes,created_at,file_paths,source_quote_id,website_pricing").order("created_at",{ascending:false}).limit(100),
   sup.from("orders").select("id,order_number,status,total,due_date,tracking_number,tracking_url,shipping_carrier,fulfillment_method,pickup_address,created_at,legacy_payload,estimate_id,quote_review").order("created_at",{ascending:false}).limit(100),
- sup.from("estimates").select("id,estimate_number,status,subtotal,tax,shipping,total").limit(100),
+ sup.from("estimates").select("id,estimate_number,status,subtotal,tax,shipping,total,pricing_details").limit(100),
  sup.from("order_status_history").select("order_id,new_status,notes,created_at").order("created_at",{ascending:true}).limit(500)
  ]);
  if(quotes.error){$("customerQuotes").textContent="Unable to load requests: "+quotes.error.message;return}
@@ -150,7 +150,7 @@ async function refresh(){
  const proofs=proofResponse.data||[];
  $("quoteCount").textContent=String(qs.length);
  $("orderCount").textContent=orders.error?"—":String(os.length);
- $("customerQuotes").innerHTML=qs.length?qs.map(q=>'<article class="account-card" data-quote="'+safe(q.id)+'"><div class="account-meta"><strong>'+safe(q.request_number)+'</strong><span class="account-badge">'+safe(q.status||"new")+'</span><span>'+safe(new Date(q.created_at).toLocaleDateString(localeTag()))+'</span></div><h3 style="font-size:18px;margin:13px 0 6px">'+safe(q.product)+'</h3><p><span>'+safe(q.color||"Color pending")+'</span> · <span>'+safe(q.quantity)+' pieces · Front: '+safe(q.front_print||"None")+' · Back: '+safe(q.back_print||"None")+'</span></p><p class="account-help">Sizes: '+safe(Object.entries(q.sizes||{}).filter(([k,v])=>Number(v)>0).map(([k,v])=>k+': '+v).join(" / "))+'</p><p class="account-help">Artwork: '+safe(Object.keys(q.file_paths||{}).length?'Saved with this request':'None uploaded')+'</p><div class="account-actions">'+Object.keys(q.file_paths||{}).map(which=>'<button type="button" class="viewArtwork" data-id="'+safe(q.id)+'" data-file="'+safe(which)+'">View '+safe(which==="frontArtwork"?"Front":"Back")+' Artwork</button>').join("")+'<button type="button" class="primary repeatQuote" data-id="'+safe(q.id)+'">Order Again</button><button type="button" class="messageQuote" data-id="'+safe(q.id)+'">Messages</button>'+(q.status==="new"?'<button type="button" class="editQuote" data-id="'+safe(q.id)+'">Edit Request</button>':'')+'</div><div class="account-drawer" id="drawer-'+safe(q.id)+'" hidden></div></article>').join(""):'<p>You have no requests yet. <a href="quote.html">Request your first estimate</a>.</p>';
+ $("customerQuotes").innerHTML=qs.length?qs.map(q=>'<article class="account-card" data-quote="'+safe(q.id)+'"><div class="account-meta"><strong>'+safe(q.request_number)+'</strong><span class="account-badge">'+safe(q.status||"new")+'</span><span>'+safe(new Date(q.created_at).toLocaleDateString(localeTag()))+'</span></div><h3 style="font-size:18px;margin:13px 0 6px">'+safe(q.product)+'</h3><p><span>'+safe(q.color||"Color pending")+'</span> · <span>'+safe(q.quantity)+' pieces · Front: '+safe(q.front_print||"None")+' · Back: '+safe(q.back_print||"None")+'</span></p><p class="account-help">Sizes: '+safe(Object.entries(q.sizes||{}).filter(([k,v])=>Number(v)>0).map(([k,v])=>k+': '+v).join(" / "))+'</p><p class="account-help">Artwork: '+safe(Object.keys(q.file_paths||{}).length?'Saved with this request':'None uploaded')+'</p>'+((q.status==='new'&&q.website_pricing)?'<p class="account-help">Estimated subtotal: '+(q.website_pricing.subtotal==null?'To be confirmed':money(q.website_pricing.subtotal))+' · Estimated tax: '+(q.website_pricing.tax==null?'To be confirmed':money(q.website_pricing.tax))+' · Shipping: '+(q.website_pricing.shipping==null?'To be confirmed':money(q.website_pricing.shipping))+' · Estimated total: '+(q.website_pricing.total==null?'To be confirmed':money(q.website_pricing.total))+'</p>':'')+'<div class="account-actions">'+Object.keys(q.file_paths||{}).map(which=>'<button type="button" class="viewArtwork" data-id="'+safe(q.id)+'" data-file="'+safe(which)+'">View '+safe(which==="frontArtwork"?"Front":"Back")+' Artwork</button>').join("")+'<button type="button" class="primary repeatQuote" data-id="'+safe(q.id)+'">Order Again</button><button type="button" class="messageQuote" data-id="'+safe(q.id)+'">Messages</button>'+(q.status==="new"?'<button type="button" class="editQuote" data-id="'+safe(q.id)+'">Edit Request</button>':'')+'</div><div class="account-drawer" id="drawer-'+safe(q.id)+'" hidden></div></article>').join(""):'<p>You have no requests yet. <a href="quote.html">Request your first estimate</a>.</p>';
  $("customerOrders").innerHTML=orders.error?'<p>Unable to load current orders.</p>':os.length?os.map(o=>{
   const d=o.legacy_payload?.data||{},sizes=d.sizes||{},sizesText=Object.entries(sizes).filter(([k,v])=>Number(v)>0).map(([k,v])=>k+": "+v).join(" / ");
   const e=(estimateResponse.data||[]).find(e=>e.id===o.estimate_id);
@@ -161,7 +161,7 @@ async function refresh(){
    ["Front print",d.front],["Back print",d.back],["Delivery date",o.due_date?new Date(o.due_date+"T12:00:00Z").toLocaleDateString(localeTag(),{timeZone:"UTC"}):"To be confirmed"],
    ["Tracking number",o.tracking_number||"Pending"]
   ];
-  if(pricePublic)detailRows.push(["Subtotal",money(e.subtotal)],["Estimated tax",money(e.tax)],["Shipping",money(e.shipping)]);
+  if(pricePublic){const p=e.pricing_details||{};if(p.apparel_subtotal!=null)detailRows.push(["Apparel subtotal",money(p.apparel_subtotal)]);if(Number(p.artwork_fee)>0)detailRows.push(["Custom artwork",money(p.artwork_fee)]);if(Number(p.rush_fee)>0)detailRows.push(["Rush fee",money(p.rush_fee)]);detailRows.push(["Subtotal",money(e.subtotal)],["Estimated tax",money(e.tax)],["Shipping",money(e.shipping)],["Estimate total",money(e.total)]);}
   const review=o.quote_review, reviewIds=review?.proofs||[];
   const reviewAvailable=reviewIds.length>0&&["sent","not_converted"].includes(o.status)&&Number(e?.total)===Number(review.total);
   const orderProofs=proofs.filter(p=>p.order_id===o.id&&(review?reviewIds.includes(p.id):!["generated","waiting"].includes(o.status)));
@@ -171,7 +171,7 @@ async function refresh(){
    reviewAvailable?'<span class="account-help">Approve each artwork proof to continue.</span>':
    o.status==="waiting"?'<span class="account-help">We’re reviewing your requested changes.</span>':"";
   const livePayment=["awaiting_payment","payment_confirmed","in_progress","finished","delivered"].includes(o.status)&&review?.decision==="approved"
-   ?'<section class="account-order-detail live-payment" data-order="'+safe(o.id)+'" hidden><h4>PayPal invoice</h4><div class="account-actions"><a class="btn btn-outline live-pay-link" target="_blank" rel="noopener noreferrer" hidden>Pay invoice on PayPal</a><button type="button" class="live-pay-refresh">Check payment</button></div><p class="account-help live-pay-status" role="status"></p></section>':"";
+   ?'<section class="account-order-detail live-payment" data-order="'+safe(o.id)+'" hidden><h4>PayPal invoice</h4><div class="account-actions"><a class="btn btn-outline live-pay-link" target="_blank" rel="noopener noreferrer" hidden>Pay invoice on PayPal</a><button type="button" class="live-pay-refresh">Check payment</button><button type="button" class="live-pay-create" hidden>Prepare approved invoice</button></div><p class="account-help live-pay-status" role="status"></p></section>':"";
   const sandboxPayment=current?.email?.toLowerCase()==="orlandotshirt@gmail.com"&&o.status==="awaiting_payment"&&review?.decision==="approved"
    ?'<div class="account-order-detail sandbox-payment" data-order="'+safe(o.id)+'"><h4>PayPal Sandbox</h4><div class="account-actions"><button type="button" class="sandbox-create">Create test invoice</button><a class="btn btn-outline sandbox-pay" target="_blank" rel="noopener noreferrer" hidden>Open test invoice</a><button type="button" class="sandbox-status">Check test payment</button></div><p class="account-help sandbox-result" role="status">Test mode. No real payment.</p></div>':"";
   return '<article id="order-'+safe(o.id)+'" class="account-card account-order"><div class="account-meta"><strong>'+safe(o.order_number)+'</strong><span class="account-badge">'+safe(orderStatus)+'</span></div><h3 class="account-order-title">'+safe(d.productName||"Your custom apparel order")+'</h3>'+
@@ -189,13 +189,14 @@ async function refresh(){
  const focusedCard=focusedOrder&&$("order-"+focusedOrder);
  if(focusedCard&&!refresh.focused){focusedCard.scrollIntoView({block:"start"});refresh.focused=true}
  $("customerOrders").querySelectorAll(".live-payment").forEach(section=>{
-  const link=section.querySelector(".live-pay-link"),check=section.querySelector(".live-pay-refresh"),message=section.querySelector(".live-pay-status");
+  const link=section.querySelector(".live-pay-link"),check=section.querySelector(".live-pay-refresh"),message=section.querySelector(".live-pay-status"),create=section.querySelector(".live-pay-create"); const order=os.find(x=>x.id===section.dataset.order);
   async function update(refreshPayment=false){
    check.disabled=true;
    try{
     const {data,error}=await sup.functions.invoke("oct-paypal-live",{body:{action:"status",order_id:section.dataset.order,refresh:refreshPayment}});
     if(error){if(!section.hidden)message.textContent="Unable to check PayPal right now. Please try again.";return}
-    if(!data?.status||["NOT_CREATED","DRAFT"].includes(data.status))return;
+    if(!data?.status||["NOT_CREATED","DRAFT"].includes(data.status)){section.hidden=false;create.hidden=!(order?.status==="awaiting_payment"&&order?.quote_review?.financials);message.textContent="Your approved invoice is being prepared. Please check again or contact our team.";return;}
+    create.hidden=true;
     section.hidden=false;
     link.hidden=!data.payment_url||data.paid;
     if(data.payment_url&&!data.paid)link.href=data.payment_url;
@@ -211,6 +212,7 @@ async function refresh(){
    finally{check.disabled=false}
   }
   check.onclick=()=>update(true);
+  create.onclick=async()=>{create.disabled=true;message.textContent="Preparing your approved PayPal invoice…";try{const {data,error}=await sup.functions.invoke("oct-paypal-live",{body:{action:"issue_approved",order_id:section.dataset.order}});if(error||!data)throw Error("Invoice pending");await update(true)}catch{message.textContent="Invoice not yet available. Please try again or contact our team."}finally{create.disabled=false}};
   update();
  });
  $("customerOrders").querySelectorAll(".sandbox-payment").forEach(section=>{
@@ -252,6 +254,8 @@ async function refresh(){
   btn.disabled=true;
   const {data,error}=await sup.rpc("oct_customer_quote_decision",{p_order:order.id,p_total:order.quote_review.total,p_proofs:order.quote_review.proofs,p_decision:"approved"});
   if(error||data!==true){alertError("Unable to approve the estimate. Refresh to check for a newer version.");btn.disabled=false;return}
+  // Approval authorizes invoicing the exact reviewed financial breakdown to the verified customer.
+  if(order.quote_review.financials){try{await sup.functions.invoke("oct-paypal-live",{body:{action:"issue_approved",order_id:order.id}})}catch{}}
   await refresh();
  });
  $("customerOrders").querySelectorAll(".account-order").forEach(card=>{
