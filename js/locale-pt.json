@@ -1545,5 +1545,7 @@
   "Choose your apparel, print locations and quantity for an instant estimate.": "Escolha o vestuário, as posições de estampa e a quantidade para uma estimativa instantânea.",
   "Select your garment and sizes to calculate your price before sending the request.": "Selecione o modelo e os tamanhos para calcular o preço antes de enviar a solicitação.",
   "Compact square back": "Costas quadradas compactas",
-  "Medium square back": "Costas quadradas médias"
+  "Medium square back": "Costas quadradas médias",
+  "Enter your destination ZIP Code for an estimated USPS shipping rate. Final postage is confirmed in your quote.": "Informe o ZIP Code de destino para estimar o frete USPS. O valor final será confirmado no orçamento.",
+  "Your final design, price and shipping will be confirmed for approval. Full payment is required before we begin.": "Sua arte, preço e frete finais serão confirmados para aprovação. O pagamento total é necessário antes de começarmos."
 }

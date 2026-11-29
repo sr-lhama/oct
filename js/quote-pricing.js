@@ -42,9 +42,9 @@ const OCTProduction=(()=>{
   return {FEES,localDate,isWork,addWork,rushDays,plan};
 })();
   const dictionary={
-    en:{title:'Instant price estimate',sub:'Your estimate updates automatically as you choose your garment, printing and sizes.',button:'Retry price estimate',loading:'Checking availability and calculating your price…',unit:'Estimated price per piece',total:'Estimated subtotal',pieces:'pieces',note:'Sales tax and shipping are not included. Final pricing depends on artwork approval, garment availability and order details. No payment is collected here.',select:'Choose a supported garment and its color first.',qty:'Enter a total of 12–500 pieces for an instant estimate.',print:'Choose at least one print location.',manual:'This configuration needs a personalized estimate. You can still send your request below.',stock:'This color or size combination could not be confirmed. Please choose another option or send your request for a personalized estimate.',retry:'The pricing service is temporarily busy. Please try again in a moment or send your request.',changed:'Updating your estimate…',ready:'Your preliminary estimate is ready.',contact:'No login required · No payment required'},
-    pt:{title:'Estimativa de preço instantânea',sub:'Seu preço é atualizado automaticamente conforme você escolhe a peça, estampas e tamanhos.',button:'Tentar calcular novamente',loading:'Verificando disponibilidade e calculando seu preço…',unit:'Preço estimado por peça',total:'Subtotal estimado',pieces:'peças',note:'Impostos e frete não estão incluídos. O preço final depende da aprovação da arte, disponibilidade e detalhes do pedido. Nenhum pagamento é coletado aqui.',select:'Escolha primeiro um modelo compatível e sua cor.',qty:'Informe de 12 a 500 peças para uma estimativa instantânea.',print:'Escolha pelo menos uma posição de estampa.',manual:'Esta configuração precisa de um orçamento personalizado. Você ainda pode enviar sua solicitação abaixo.',stock:'Não foi possível confirmar essa combinação de cor ou tamanho. Escolha outra opção ou solicite um orçamento personalizado.',retry:'A calculadora está temporariamente ocupada. Tente novamente em instantes ou envie sua solicitação.',changed:'Atualizando sua estimativa…',ready:'Sua estimativa está pronta.',contact:'Sem cadastro · Sem pagamento'},
-    es:{title:'Estimación de precio instantánea',sub:'Tu precio se actualiza automáticamente al elegir la prenda, estampados y tallas.',button:'Reintentar estimación',loading:'Comprobando disponibilidad y calculando tu precio…',unit:'Precio estimado por prenda',total:'Subtotal estimado',pieces:'prendas',note:'No incluye impuestos ni envío. El precio final depende de la aprobación del arte, disponibilidad y detalles del pedido. No se cobra ningún pago aquí.',select:'Primero selecciona una prenda compatible y su color.',qty:'Introduce un total de 12 a 500 prendas para una estimación instantánea.',print:'Selecciona al menos una posición de impresión.',manual:'Esta configuración requiere una cotización personalizada. Puedes enviar tu solicitud abajo.',stock:'No se pudo confirmar esta combinación de color o talla. Elige otra opción o solicita una cotización personalizada.',retry:'La calculadora está temporalmente ocupada. Inténtalo de nuevo o envía tu solicitud.',changed:'Actualizando tu estimación…',ready:'Tu estimación está lista.',contact:'Sin registro · Sin pago'}
+    en:{title:'Instant price estimate',sub:'Your estimate updates automatically as you choose your garment, printing and sizes.',button:'Retry price estimate',loading:'Checking availability and calculating your price…',unit:'Estimated price per piece',total:'Estimated subtotal',pieces:'pieces',note:'Sales tax is not included. Shipping is estimated when selected and confirmed in your final quote. No payment is collected here.',select:'Choose a supported garment and its color first.',qty:'Enter a total of 12–500 pieces for an instant estimate.',print:'Choose at least one print location.',manual:'This configuration needs a personalized estimate. You can still send your request below.',stock:'This color or size combination could not be confirmed. Please choose another option or send your request for a personalized estimate.',retry:'The pricing service is temporarily busy. Please try again in a moment or send your request.',changed:'Updating your estimate…',ready:'Your preliminary estimate is ready.',contact:'No login required · No payment required'},
+    pt:{title:'Estimativa de preço instantânea',sub:'Seu preço é atualizado automaticamente conforme você escolhe a peça, estampas e tamanhos.',button:'Tentar calcular novamente',loading:'Verificando disponibilidade e calculando seu preço…',unit:'Preço estimado por peça',total:'Subtotal estimado',pieces:'peças',note:'Impostos não incluídos. O frete, quando selecionado, é estimado e confirmado no orçamento final. Nenhum pagamento nesta etapa.',select:'Escolha primeiro um modelo compatível e sua cor.',qty:'Informe de 12 a 500 peças para uma estimativa instantânea.',print:'Escolha pelo menos uma posição de estampa.',manual:'Esta configuração precisa de um orçamento personalizado. Você ainda pode enviar sua solicitação abaixo.',stock:'Não foi possível confirmar essa combinação de cor ou tamanho. Escolha outra opção ou solicite um orçamento personalizado.',retry:'A calculadora está temporariamente ocupada. Tente novamente em instantes ou envie sua solicitação.',changed:'Atualizando sua estimativa…',ready:'Sua estimativa está pronta.',contact:'Sem cadastro · Sem pagamento'},
+    es:{title:'Estimación de precio instantánea',sub:'Tu precio se actualiza automáticamente al elegir la prenda, estampados y tallas.',button:'Reintentar estimación',loading:'Comprobando disponibilidad y calculando tu precio…',unit:'Precio estimado por prenda',total:'Subtotal estimado',pieces:'prendas',note:'No incluye impuestos. El envío, cuando se selecciona, es estimado y se confirma en la cotización final. No se cobra ningún pago aquí.',select:'Primero selecciona una prenda compatible y su color.',qty:'Introduce un total de 12 a 500 prendas para una estimación instantánea.',print:'Selecciona al menos una posición de impresión.',manual:'Esta configuración requiere una cotización personalizada. Puedes enviar tu solicitud abajo.',stock:'No se pudo confirmar esta combinación de color o talla. Elige otra opción o solicita una cotización personalizada.',retry:'La calculadora está temporalmente ocupada. Inténtalo de nuevo o envía tu solicitud.',changed:'Actualizando tu estimación…',ready:'Tu estimación está lista.',contact:'Sin registro · Sin pago'}
   };
   const t=dictionary[lang]||dictionary.en;
   const productionText={
@@ -56,7 +56,7 @@ const OCTProduction=(()=>{
   const sizes=['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL'];
   const currency=new Intl.NumberFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{style:'currency',currency:'USD'});
   box.setAttribute('translate','no');
-  box.innerHTML='<div id="oct-production-summary" class="oct-production-summary"><small></small><strong></strong></div><div id="oct-rush-summary-fee" class="oct-production-summary" hidden><small></small><strong></strong></div><button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div><div id="oct-rush-row" hidden><small id="oct-rush-label"></small><strong id="oct-rush-fee"></strong></div><div id="oct-rush-total-row" hidden><small id="oct-rush-total-label"></small><strong id="oct-rush-total"></strong></div></div><div id="oct-volume-offer" class="oct-volume-offer" hidden><p id="oct-volume-suggestion" hidden></p><button type="button" class="oct-volume-open"></button></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
+  box.innerHTML='<div id="oct-production-summary" class="oct-production-summary"><small></small><strong></strong></div><div id="oct-rush-summary-fee" class="oct-production-summary" hidden><small></small><strong></strong></div><button id="oct-price-calculate" type="button" class="btn btn-outline btn-sm" hidden></button><div id="oct-price-message" role="status" aria-live="polite"></div><div class="oct-price-result" hidden><div><small class="oct-price-unit-label"></small><strong id="oct-price-unit"></strong></div><div><small class="oct-price-total-label"></small><strong id="oct-price-total"></strong><span id="oct-price-quantity"></span></div><div id="oct-rush-row" hidden><small id="oct-rush-label"></small><strong id="oct-rush-fee"></strong></div><div id="oct-shipping-row" hidden><small id="oct-shipping-label"></small><strong id="oct-shipping-amount"></strong></div><div id="oct-rush-total-row" hidden><small id="oct-rush-total-label"></small><strong id="oct-rush-total"></strong></div></div><div id="oct-shipping-status" class="oct-shipping-status" hidden><p role="status" aria-live="polite"></p><button type="button" class="oct-shipping-retry" hidden></button></div><div id="oct-volume-offer" class="oct-volume-offer" hidden><p id="oct-volume-suggestion" hidden></p><button type="button" class="oct-volume-open"></button></div><p class="oct-price-note"></p><p class="oct-price-contact"></p>';
   const set=(selector,value)=>box.querySelector(selector).textContent=value;
   set('#oct-price-calculate',t.button);
   set('.oct-price-unit-label',t.unit);set('.oct-price-total-label',t.total);
@@ -69,6 +69,18 @@ const OCTProduction=(()=>{
   const dateFormat=new Intl.DateTimeFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
   const showDate=s=>s?dateFormat.format(new Date(s+'T12:00:00Z')):'';
   let rushOn=false,rushChoice='',productionPlan=null,baseEstimate=null,calendarStart='';
+  const shippingText={
+    en:{label:'USPS Ground Advantage',total:'Estimated total before tax',zip:'Enter your ZIP Code to estimate shipping.',choose:'Choose your garment, color and at least 12 pieces to estimate shipping.',manual:'Shipping will be confirmed by our team for this order.',loading:'Checking USPS shipping rates…',retry:'Retry shipping estimate',unavailable:'Shipping estimate unavailable. Our team will confirm it in your quote.',details:'Estimated postage; final packed weight and dimensions may change. Shipping transit is separate from production.',packages:'package(s)'},
+    pt:{label:'Frete USPS Ground Advantage',total:'Total estimado sem impostos',zip:'Informe seu ZIP Code para calcular o frete.',choose:'Escolha o modelo, a cor e pelo menos 12 peças para calcular o frete.',manual:'Nossa equipe confirmará o frete deste pedido.',loading:'Consultando tarifas da USPS…',retry:'Tentar calcular frete novamente',unavailable:'Não foi possível estimar o frete. Nossa equipe confirmará no orçamento.',details:'Frete estimado; o peso e as dimensões finais podem alterar o valor. Transporte após a produção.',packages:'volume(s)'},
+    es:{label:'Envío USPS Ground Advantage',total:'Total estimado sin impuestos',zip:'Ingresa tu código postal para estimar el envío.',choose:'Elige la prenda, color y al menos 12 unidades para estimar el envío.',manual:'Nuestro equipo confirmará el envío de este pedido.',loading:'Consultando tarifas de USPS…',retry:'Reintentar estimación de envío',unavailable:'No se pudo estimar el envío. Nuestro equipo lo confirmará en la cotización.',details:'Envío estimado; el peso y las dimensiones finales pueden cambiar el precio. Transporte después de producción.',packages:'paquete(s)'}
+  }[lang]||null;
+  const st=shippingText||{label:'USPS Ground Advantage',total:'Estimated total before tax',zip:'Enter your ZIP Code.',choose:'Select your garment and quantity.',manual:'Our team will confirm shipping.',loading:'Checking USPS rates…',retry:'Retry shipping',unavailable:'Shipping estimate unavailable.',details:'Estimated postage; final packaging may change the rate.',packages:'package(s)'};
+  const shipStatus=box.querySelector('#oct-shipping-status'),shipRetry=shipStatus.querySelector('button');
+  let shipEstimate=null,shipKey='',shipRevision=0,shipTimer=null,shipController=null;
+  const shippingSelected=()=>form.elements.delivery?.value==='shipping';
+  set('#oct-shipping-label',st.label);shipRetry.textContent=st.retry;
+  function shippingMessage(message,retry=false){shipStatus.hidden=!shippingSelected();shipStatus.querySelector('p').textContent=message;shipRetry.hidden=!retry;}
+
   if(controls){
     controls.innerHTML='<h3 class="oct-production-title"></h3><div class="oct-production-current"><strong></strong><span></span></div><button type="button" class="btn btn-outline btn-sm oct-rush-toggle" aria-pressed="false"></button><div class="oct-rush-dates" hidden><label for="oct-rush-date"></label><select id="oct-rush-date" disabled></select><small class="oct-production-fee"></small></div><p class="oct-production-calendar-note"></p><p class="oct-production-stock-note"></p>';
     controls.querySelector('.oct-production-title').textContent=pt.heading;
@@ -87,8 +99,14 @@ const OCTProduction=(()=>{
     const rush=productionPlan?.mode==='rush'&&productionPlan.fee>0;
     fallbackFee.hidden=!rush||!!baseEstimate;if(rush)fallbackFee.querySelector('strong').textContent=currency.format(productionPlan.fee);
     box.querySelector('#oct-rush-row').hidden=!rush;
-    box.querySelector('#oct-rush-total-row').hidden=!rush;
-    if(rush){set('#oct-rush-fee',currency.format(productionPlan.fee));set('#oct-rush-total',baseEstimate?currency.format(baseEstimate.subtotal+productionPlan.fee):'—');}
+    if(rush)set('#oct-rush-fee',currency.format(productionPlan.fee));
+    const ship=shippingSelected(),quoted=ship&&!!shipEstimate;
+    box.querySelector('#oct-shipping-row').hidden=!ship;
+    set('#oct-shipping-amount',quoted?currency.format(shipEstimate.amount):'—');
+    const combined=!!baseEstimate&&(ship?quoted:rush)&&productionPlan?.error!=='INVALID_RUSH_DATE';
+    box.querySelector('#oct-rush-total-row').hidden=!combined;
+    set('#oct-rush-total-label',st.total);
+    if(combined)set('#oct-rush-total',currency.format(baseEstimate.subtotal+(rush?productionPlan.fee:0)+(quoted?shipEstimate.amount:0)));
   }
   function updateProduction(){
     if(!controls||!dateField||!modeField)return;
@@ -242,20 +260,45 @@ const OCTProduction=(()=>{
     }catch{if(seq===revision)failure(t.retry,true);}
     finally{clearTimeout(timeout);if(seq===revision)active=null;}
   }
+  // Shipping is a separate, advisory quote. Never send personal address data, only a ZIP and garment selection.
+  const shippingAnonKey="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhlbXVnem9yeHNtem11dWlpZGd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTc2NDAsImV4cCI6MjExMDMzMzY0MH0.o0eJH0PI8UuEri7V4NAsSfy6eN1w3WMu8iu8wUEyuWo";
+  function scheduleShipping(force=false){
+    const info=selections(),zipValue=form.elements.shipping_zip?.value.trim()||'',zip=/^\d{5}(?:-\d{4})?$/.test(zipValue)?zipValue.slice(0,5):'',selected=shippingSelected();
+    const key=JSON.stringify([selected,zipValue,info.payload.style,info.payload.color,info.payload.items]);
+    if(!force&&key===shipKey)return;
+    shipKey=key;const seq=++shipRevision;clearTimeout(shipTimer);shipController?.abort();shipController=null;shipEstimate=null;renderTotals();
+    if(!selected){shippingMessage('');return;}
+    if(!zip){shippingMessage(st.zip);return;}
+    if(info.qty>100||(!info.payload.style&&form.elements.product?.value)){shippingMessage(st.manual);return;}
+    if(!info.payload.style||!info.payload.color||info.qty<12||info.payload.items.some(i=>!Number.isInteger(i.qty)||i.qty<1)){shippingMessage(st.choose);return;}
+    shippingMessage(st.loading);
+    shipTimer=setTimeout(async()=>{
+      const ctl=new AbortController();shipController=ctl;const timeout=setTimeout(()=>ctl.abort(),40000);
+      try{
+        const res=await fetch('https://xemugzorxsmzmuuiidgu.supabase.co/functions/v1/oct-public-shipping',{method:'POST',headers:{'Content-Type':'application/json',apikey:shippingAnonKey,Authorization:'Bearer '+shippingAnonKey},body:JSON.stringify({style:info.payload.style,color:info.payload.color,items:info.payload.items,zip}),signal:ctl.signal});
+        const data=await res.json();if(seq!==shipRevision)return;
+        if(!res.ok){shippingMessage(data.error==='MANUAL_QUOTE'?st.manual:st.unavailable,data.error!=='MANUAL_QUOTE');return;}
+        if(data.currency!=='USD'||data.service!=='USPS Ground Advantage'||data.destinationZIPCode!==zip||data.quantity!==info.qty||!Number.isFinite(data.amount)||data.amount<=0||!Number.isInteger(data.packages)||data.packages<1||data.estimated!==true){shippingMessage(st.unavailable,true);return;}
+        shipEstimate=data;renderTotals();shippingMessage(data.packages+' '+st.packages+' · '+st.details);
+      }catch{if(seq===shipRevision)shippingMessage(st.unavailable,true);}
+      finally{clearTimeout(timeout);if(seq===shipRevision)shipController=null;}
+    },950);
+  }
+  shipRetry.addEventListener('click',()=>scheduleShipping(true));
   const relevant=e=>e.target.name?.startsWith('size-')||['product','color','front','back','octManualColor'].includes(e.target.name)||e.target.id==='octManualColor';
-  form.addEventListener('input',e=>{if(relevant(e))schedule();});
-  form.addEventListener('change',e=>{if(relevant(e))schedule();});
-  form.addEventListener('oct:colorchange',()=>schedule());
-  form.addEventListener('oct:artwork-state',()=>schedule());
+  form.addEventListener('input',e=>{if(relevant(e))schedule();if(relevant(e)||e.target.name==='shipping_zip'||e.target.name==='delivery')scheduleShipping();});
+  form.addEventListener('change',e=>{if(relevant(e))schedule();if(relevant(e)||e.target.name==='shipping_zip'||e.target.name==='delivery')scheduleShipping();});
+  form.addEventListener('oct:colorchange',()=>{schedule();scheduleShipping()});
+  form.addEventListener('oct:artwork-state',()=>{schedule();scheduleShipping()});
   form.addEventListener('oct:restore-production',e=>{
     const saved=e.detail||{};
     rushOn=saved.mode==='rush'&&currentQty()<=100;
     rushChoice=rushOn&&OCTProduction.rushDays(OCTProduction.localDate(),saved.date)?saved.date:'';
-    updateProduction();schedule();
+    updateProduction();schedule();scheduleShipping();
   });
-  form.addEventListener('reset',()=>queueMicrotask(()=>{rushOn=false;rushChoice='';schedule(true)}));
+  form.addEventListener('reset',()=>queueMicrotask(()=>{rushOn=false;rushChoice='';schedule(true);scheduleShipping(true)}));
   form.addEventListener('submit',()=>updateProduction(),true);
   window.addEventListener('focus',()=>updateProduction());
   button.addEventListener('click',()=>schedule(true));
-  schedule();
+  schedule();scheduleShipping();
 })();

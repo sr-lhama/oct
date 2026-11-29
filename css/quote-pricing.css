@@ -117,3 +117,11 @@
 .oct-volume-dialog .oct-volume-current{background:#f8fafc}
 .oct-volume-state,.oct-volume-note{font-size:12px;line-height:1.5;color:#52677c;margin:12px 0 0}
 @media(max-width:500px){.oct-volume-dialog{padding:14px}.oct-volume-dialog th,.oct-volume-dialog td{padding:8px 5px}.oct-volume-dialog-head h3{font-size:18px}}
+
+/* USPS shipping estimate: separate from production and the garment subtotal. */
+.oct-shipping-status[hidden],.oct-shipping-status [hidden]{display:none!important}
+.oct-shipping-status{font-size:11px;line-height:1.45;color:#52677c;margin:6px 0}
+.oct-shipping-status p{margin:0}
+.oct-shipping-retry{border:0;background:transparent;color:#087cab;font:inherit;font-weight:700;text-decoration:underline;padding:4px 0;cursor:pointer}
+.quote-sidebar #oct-public-pricing #oct-shipping-row strong{font-size:18px}
+.quote-sidebar #oct-public-pricing #oct-rush-total-row strong{font-size:22px}
