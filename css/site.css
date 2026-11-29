@@ -281,3 +281,34 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
 .product-page-tagline{font-family:'Outfit',Arial,sans-serif;font-weight:800;font-size:clamp(28px,5vw,58px);line-height:1.05;margin:12px 0}
 
 @media (max-width:700px) { body:has(.oct-app-nav) .oct-cookie-notice { bottom: calc(87px + env(safe-area-inset-bottom, 0px)); } }
+
+/* Sr. Lhama chat — compact assistant, responsive above mobile app navigation. */
+.oct-llama-widget{position:fixed;right:22px;bottom:24px;z-index:950;--llama-navy:#102749;--llama-pink:#ef008b;--llama-blue:#00a9d7;font-family:inherit;color:var(--llama-navy);line-height:1.45}
+.oct-llama-widget [hidden]{display:none!important}
+.oct-llama-widget button{font:inherit;cursor:pointer}
+.oct-llama-launcher{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:40px;border:1px solid #d4e9f4;background:white;color:var(--llama-navy);box-shadow:0 6px 25px #10274926;font-weight:800!important}
+.oct-llama-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:27% 12%;border:2px solid #00a9d7;background:#eaf7fc;flex:none}
+.oct-llama-launch-bubble{display:grid;place-content:center;width:25px;height:25px;border-radius:50%;background:var(--llama-pink);color:white}
+.oct-llama-panel{width:min(370px,calc(100vw - 30px));height:min(620px,calc(100dvh - 120px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #cce3f2;border-radius:22px;background:#fff;box-shadow:0 12px 50px #09234a33}
+.oct-llama-head{display:flex;align-items:center;gap:10px;padding:12px 15px;background:#102749;color:#fff}
+.oct-llama-head .oct-llama-avatar{width:45px;height:45px;border-color:#fff}
+.oct-llama-titles{flex:1;display:grid}.oct-llama-titles strong{font-size:18px;font-weight:800}.oct-llama-titles small{font-size:11px;color:#d9eaf4}
+.oct-llama-close{background:transparent;border:none;color:#fff;font-size:30px!important;line-height:1;padding:4px 8px}
+.oct-llama-toolbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid #e0edf4;background:#f5fbfd;font-size:10px}
+.oct-llama-badge{color:#087b9f;font-weight:800;margin-right:auto}.oct-llama-tool{border:none;background:transparent;color:#466783;font-size:10px!important;text-decoration:underline;padding:4px}
+.oct-llama-transcript{flex:1;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:15px;background:#f6fafd;overscroll-behavior:contain}
+.oct-llama-message{max-width:94%;padding:10px 12px;border-radius:14px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.oct-llama-other{align-self:flex-start;border:1px solid #dce9f0;background:white;border-bottom-left-radius:4px}
+.oct-llama-user{align-self:flex-end;background:#102749;color:white;border-bottom-right-radius:4px}
+.oct-llama-staff{display:block;color:#0085ad;font-weight:800;margin-bottom:4px}
+.oct-llama-action{display:block;color:#007ba3;text-decoration:none!important;font-weight:800;font-size:12px;border-top:1px solid #dce9f0;margin-top:8px;padding-top:8px}
+.oct-llama-chips{padding:8px 10px;display:flex;gap:5px;overflow-x:auto;flex:none;border-top:1px solid #e0edf4}
+.oct-llama-chip{white-space:nowrap;border-radius:14px;border:1px solid #c6e3ef;background:#fff;color:#087a9c;font-size:11px!important;font-weight:700!important;padding:6px 10px}
+.oct-llama-status{font-size:11px;color:#48647d;margin:0;padding:0 12px}.oct-llama-status:not(:empty){padding:4px 12px}
+.oct-llama-form{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
+.oct-llama-input{flex:1;min-width:0;resize:none;border:1px solid #c9dce8;border-radius:12px;padding:9px 10px;font:inherit;font-size:13px}
+.oct-llama-send{width:42px;height:42px;border:none;border-radius:13px;background:var(--llama-pink);color:white;font-size:20px!important}
+.oct-llama-send:disabled,.oct-llama-chip:disabled{opacity:.55;cursor:wait}
+.oct-llama-privacy{font-size:10px;line-height:1.25;margin:0;padding:2px 12px 12px;color:#587189}.oct-llama-privacy a{color:#087a9c;text-decoration:underline}
+.oct-llama-widget button:focus-visible,.oct-llama-widget a:focus-visible,.oct-llama-input:focus-visible{outline:2px solid #00a9d7;outline-offset:2px}
+@media(max-width:700px){.oct-llama-widget{right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px))}.oct-llama-launcher{padding:4px;gap:0}.oct-llama-launch-text,.oct-llama-launch-bubble{display:none}.oct-llama-panel{height:min(590px,calc(100dvh - 114px));width:min(390px,calc(100vw - 24px))}}

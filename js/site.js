@@ -193,3 +193,68 @@
     });
   }
 })();
+
+/* OCT Sr. Lhama — customer sales chat, isolated from checkout and pricing. */
+(function(){
+ 'use strict';
+ function init(){
+  if(document.getElementById('oct-llama-widget'))return;
+  const lang=location.pathname.startsWith('/pt/')?'pt':location.pathname.startsWith('/es/')?'es':(document.documentElement.lang||'en').slice(0,2);
+  const copy={
+   en:{name:'Sr. Lhama',sub:'Virtual apparel guide',hello:'Hi! I’m Sr. Lhama. 🦙 Let’s find the right custom apparel for your team. What can I help you with?',open:'Chat with Sr. Lhama',close:'Close chat',input:'Type your question…',send:'Send',privacy:'Messages are saved for support and may be processed by AI. Do not share card details, passwords or sensitive information.',link:'Privacy policy',quick:['Get a quote','Find the right shirt','Production & rush','Shipping','Talk to a person'],actions:{quote:'Open live quote calculator',catalog:'Explore apparel',portal:'My Account',contact:'Contact our team',design:'Open quote & Design Studio'},pending:'Thinking…',error:'Chat is temporarily unavailable. Please use our contact page.',limit:'The chat limit has been reached. Our team can still help.',newChat:'New conversation',newConfirm:'Start a new conversation? You will no longer see this chat in this browser.',refresh:'Refresh replies',human:'Our team has been notified in the dashboard. Check back for a reply.',staff:'OCT team',guide:'Guided support',ai:'AI assistant'},
+   pt:{name:'Sr. Lhama',sub:'Assistente virtual de vestuário',hello:'Olá! Eu sou o Sr. Lhama. 🦙 Vamos encontrar a peça ideal para sua equipe? Como posso ajudar?',open:'Conversar com Sr. Lhama',close:'Fechar chat',input:'Digite sua pergunta…',send:'Enviar',privacy:'As mensagens ficam salvas para atendimento e podem ser processadas por IA. Não envie dados de cartão, senhas ou informações sensíveis.',link:'Política de privacidade',quick:['Fazer orçamento','Escolher camiseta','Prazo e urgência','Frete','Falar com atendente'],actions:{quote:'Abrir calculadora de orçamento',catalog:'Explorar vestuário',portal:'Minha conta',contact:'Falar com nossa equipe',design:'Abrir orçamento e Design Studio'},pending:'Respondendo…',error:'Chat temporariamente indisponível. Use nossa página de contato.',limit:'Limite do chat atingido. Nossa equipe pode ajudar.',newChat:'Nova conversa',newConfirm:'Iniciar nova conversa? Você não verá mais este chat neste navegador.',refresh:'Atualizar respostas',human:'Nossa equipe recebeu a sinalização no painel. Volte para conferir uma resposta.',staff:'Equipe OCT',guide:'Atendimento guiado',ai:'Assistente IA'},
+   es:{name:'Sr. Lhama',sub:'Asistente virtual de prendas',hello:'¡Hola! Soy el Sr. Lhama. 🦙 Busquemos la prenda ideal para tu equipo. ¿Cómo puedo ayudarte?',open:'Chatear con Sr. Lhama',close:'Cerrar chat',input:'Escribe tu pregunta…',send:'Enviar',privacy:'Los mensajes se guardan para atención y pueden ser procesados por IA. No compartas datos de tarjeta, contraseñas ni información sensible.',link:'Política de privacidad',quick:['Solicitar presupuesto','Elegir camiseta','Plazos y urgencia','Envío','Hablar con una persona'],actions:{quote:'Abrir calculadora de presupuesto',catalog:'Explorar prendas',portal:'Mi cuenta',contact:'Contactar a nuestro equipo',design:'Abrir presupuesto y Design Studio'},pending:'Respondiendo…',error:'El chat no está disponible temporalmente. Utiliza nuestra página de contacto.',limit:'Se alcanzó el límite del chat. Nuestro equipo puede ayudarte.',newChat:'Nueva conversación',newConfirm:'¿Iniciar otra conversación? Ya no verás este chat en el navegador.',refresh:'Actualizar respuestas',human:'Nuestro equipo recibió la solicitud en el panel. Regresa para consultar una respuesta.',staff:'Equipo OCT',guide:'Atención guiada',ai:'Asistente IA'}
+  }[lang]||null;
+  if(!copy)return;
+  const base=lang==='en'?'/':'/'+lang+'/',key='oct-llama-chat-session-v1';
+  let session;try{session=localStorage.getItem(key)}catch{}
+  function getSession(){if(!session){session=crypto.randomUUID();try{localStorage.setItem(key,session)}catch{}}return session;}
+  const el=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e;};
+  const button=(label,cls)=>{const e=el('button',cls,label);e.type='button';return e;};
+  const root=el('div','oct-llama-widget');root.id='oct-llama-widget';
+  const launcher=button('','oct-llama-launcher');launcher.setAttribute('aria-label',copy.open);launcher.setAttribute('aria-expanded','false');launcher.setAttribute('aria-controls','oct-llama-panel');
+  const avatar=()=>{const img=el('img','oct-llama-avatar');img.src='/assets/images/hero-llama-showroom.webp';img.alt='';img.width=56;img.height=56;return img;};
+  launcher.append(avatar(),el('span','oct-llama-launch-text',copy.name),el('span','oct-llama-launch-bubble','✦'));
+  const panel=el('section','oct-llama-panel');panel.id='oct-llama-panel';panel.hidden=true;panel.setAttribute('aria-label',copy.open);
+  const head=el('div','oct-llama-head'),titles=el('div','oct-llama-titles');titles.append(el('strong','',copy.name),el('small','',copy.sub));head.append(avatar(),titles);
+  const close=button('×','oct-llama-close');close.setAttribute('aria-label',copy.close);head.append(close);
+  const toolbar=el('div','oct-llama-toolbar'),badge=el('span','oct-llama-badge',copy.guide),refresh=button('↻ '+copy.refresh,'oct-llama-tool'),restart=button(copy.newChat,'oct-llama-tool');toolbar.append(badge,refresh,restart);
+  const transcript=el('div','oct-llama-transcript');transcript.setAttribute('role','log');transcript.setAttribute('aria-live','polite');
+  const chips=el('div','oct-llama-chips');copy.quick.forEach(q=>{const b=button(q,'oct-llama-chip');b.onclick=()=>send(q);chips.append(b);});
+  const status=el('p','oct-llama-status');status.setAttribute('role','status');
+  const form=el('form','oct-llama-form'),input=el('textarea','oct-llama-input');input.placeholder=copy.input;input.maxLength=1000;input.rows=2;input.setAttribute('aria-label',copy.input);
+  const sendButton=el('button','oct-llama-send','➤');sendButton.type='submit';sendButton.setAttribute('aria-label',copy.send);form.append(input,sendButton);
+  const privacy=el('p','oct-llama-privacy',copy.privacy+' '),privacyLink=el('a','',copy.link);privacyLink.href=base+'privacy.html';privacy.append(privacyLink);
+  panel.append(head,toolbar,transcript,chips,status,form,privacy);root.append(launcher,panel);document.body.append(root);
+  const url='https://xemugzorxsmzmuuiidgu.supabase.co/functions/v1/oct-llama-chat';
+  const anon="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhlbXVnem9yeHNtem11dWlpZGd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTc2NDAsImV4cCI6MjExMDMzMzY0MH0.o0eJH0PI8UuEri7V4NAsSfy6eN1w3WMu8iu8wUEyuWo";
+  let busy=false,timer=null,lastFingerprint='';
+  function linkFor(action,product){const paths={quote:'quote.html',catalog:'apparel.html',portal:'customer.html',contact:'contact.html',design:'quote.html'};if(!paths[action])return null;let href=(action==='portal'?'/':base)+paths[action];if(product&&(action==='quote'||action==='design'))href+='?product='+encodeURIComponent(product);return href;}
+  function bubble(role,content,action,product){
+   const block=el('div','oct-llama-message '+(role==='user'?'oct-llama-user':'oct-llama-other'));
+   if(role==='staff')block.append(el('small','oct-llama-staff',copy.staff));
+   block.append(el('div','oct-llama-message-text',content));
+   const href=linkFor(action,product);if(href){const a=el('a','oct-llama-action',copy.actions[action]+' →');a.href=href;block.append(a);}
+   transcript.append(block);transcript.scrollTop=transcript.scrollHeight;
+  }
+  function showMessages(messages){const fingerprint=JSON.stringify(messages.map(m=>[m.id,m.content]));if(fingerprint===lastFingerprint&&transcript.childElementCount)return;lastFingerprint=fingerprint;transcript.replaceChildren();bubble('assistant',copy.hello);for(const m of messages)bubble(m.role,m.content,m.action,m.product);}
+  showMessages([]);
+  async function api(body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+anon},body:JSON.stringify({...body,session:getSession()}),signal:AbortSignal.timeout(25000)});if(!r.ok){const e=new Error('Chat error');e.status=r.status;throw e;}return await r.json();}
+  async function read(){if(!session||busy||panel.hidden)return;try{const r=await api({type:'read'});if(!busy&&!panel.hidden){showMessages(r.messages||[]);if(r.status==='human')status.textContent=copy.human;}}catch{/* Preserve visible transcript if network is unavailable. */}}
+  async function send(value){
+   const message=String(value||'').trim();if(!message||busy)return;
+   busy=true;input.value='';sendButton.disabled=true;chips.querySelectorAll('button').forEach(b=>b.disabled=true);bubble('user',message);status.textContent=copy.pending;
+   try{const r=await api({type:'message',language:lang,message,consent:true});bubble('assistant',r.reply.text,r.reply.action,r.reply.product);badge.textContent=r.mode==='ai'?copy.ai:copy.guide;status.textContent=r.status==='human'?copy.human:'';}
+   catch(e){bubble('assistant',e.status===429?copy.limit:copy.error,'contact');status.textContent='';}
+   finally{busy=false;sendButton.disabled=false;chips.querySelectorAll('button').forEach(b=>b.disabled=false);lastFingerprint='';input.focus();}
+  }
+  form.onsubmit=e=>{e.preventDefault();send(input.value)};
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(input.value)}});
+  function closeChat(){panel.hidden=true;launcher.hidden=false;launcher.setAttribute('aria-expanded','false');clearInterval(timer);timer=null;launcher.focus();}
+  launcher.onclick=()=>{panel.hidden=false;launcher.hidden=true;launcher.setAttribute('aria-expanded','true');read();timer=setInterval(read,20000);input.focus()};
+  close.onclick=closeChat;panel.addEventListener('keydown',e=>{if(e.key==='Escape')closeChat()});
+  refresh.onclick=read;
+  restart.onclick=()=>{if(busy||!confirm(copy.newConfirm))return;session=null;try{localStorage.removeItem(key)}catch{}status.textContent='';badge.textContent=copy.guide;lastFingerprint='';showMessages([]);input.focus()};
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
