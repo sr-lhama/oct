@@ -1,3 +1,4 @@
+import { customerEmail, customerButton, escapeHtml } from "./customer-email.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 const url=Deno.env.get("SUPABASE_URL")!, secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -56,16 +57,101 @@ async function modelReply(history: any[],lang:string):Promise<Reply>{
  return r;
 }
 async function hash(s:string){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");}
+const bucket="oct-chat-attachments";
+const attachmentFields="id,role,content,action,product,created_at,attachment_name,attachment_size,attachment_mime";
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const numericId=/^[0-9]{1,19}$/;
+const maxFile=10*1024*1024;
+const anonAuth=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")||"",{auth:{persistSession:false,autoRefreshToken:false}});
+async function verifiedEmail(req:Request){
+ const jwt=(req.headers.get("authorization")||"").replace(/^Bearer /i,"");
+ if(!jwt)return null;
+ const {data,error}=await anonAuth.auth.getUser(jwt);
+ return !error&&data.user?.email_confirmed_at&&data.user.email?data.user.email.trim().toLowerCase():null;
+}
+async function limitedMultipart(req:Request){
+ const max=maxFile+65536;
+ if(Number(req.headers.get("content-length")||0)>max)throw new Error("file_size");
+ const reader=req.body?.getReader();if(!reader)throw new Error("file_size");
+ const parts:Uint8Array[]=[];let total=0;
+ while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>max){await reader.cancel();throw new Error("file_size");}parts.push(value);}
+ const bytes=new Uint8Array(total);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}
+ return await new Response(bytes,{headers:{"Content-Type":req.headers.get("content-type")||""}}).formData();
+}
+function fileFormat(name:string,b:Uint8Array){
+ const ext=name.split(".").pop()?.toLowerCase()||"";
+ const starts=(...sig:number[])=>sig.every((v,i)=>b[i]===v);
+ const ascii=(offset:number,str:string)=>Array.from(str).every((v,i)=>b[offset+i]===v.charCodeAt(0));
+ const pdf=ascii(0,"%PDF-"),ps=ascii(0,"%!PS"),eps=ps||starts(0xc5,0xd0,0xd3,0xc6);
+ if(["jpg","jpeg"].includes(ext)&&starts(0xff,0xd8,0xff))return "image/jpeg";
+ if(ext==="png"&&starts(137,80,78,71,13,10,26,10))return "image/png";
+ if(ext==="gif"&&(ascii(0,"GIF87a")||ascii(0,"GIF89a")))return "image/gif";
+ if(ext==="webp"&&ascii(0,"RIFF")&&ascii(8,"WEBP"))return "image/webp";
+ if(ext==="pdf"&&pdf)return "application/pdf";
+ if(["tiff","tif"].includes(ext)&&(starts(73,73,42,0)||starts(77,77,0,42)))return "image/tiff";
+ if(ext==="psd"&&ascii(0,"8BPS"))return "image/vnd.adobe.photoshop";
+ if(ext==="ai"&&(pdf||ps))return "application/postscript";
+ if(ext==="eps"&&eps)return "application/postscript";
+ if(ext==="svg"){const sample=new TextDecoder().decode(b.slice(0,4096)).trim();if(/^(?:\ufeff)?(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?:\s|>)/i.test(sample)&&!/<\!DOCTYPE/i.test(sample))return "image/svg+xml";}
+ return null;
+}
+function normalizeFilename(value:string){return value.split(/[\\/]/).pop()?.normalize("NFC").replace(/[\x00-\x1f\x7f]/g,"").trim().slice(0,140)||"attachment";}
+async function signedAttachment(path:string,name:string){
+ const {data,error}=await db.storage.from(bucket).createSignedUrl(path,60,{download:name});
+ if(error||!data?.signedUrl)throw error||new Error("Attachment inaccessible");
+ return data.signedUrl;
+}
+
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
- const headers={"Access-Control-Allow-Origin":origins.has(origin)?origin:"https://orlandocustomtees.com","Access-Control-Allow-Headers":"content-type, apikey, authorization","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Content-Type":"application/json","Cache-Control":"no-store"};
+ const headers={"Access-Control-Allow-Origin":origins.has(origin)?origin:"https://orlandocustomtees.com","Access-Control-Allow-Headers":"content-type, apikey, authorization, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Content-Type":"application/json","Cache-Control":"no-store"};
  const out=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers});
  if(!origins.has(origin))return out({error:"Origin not allowed"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return out({error:"Method not allowed"},405);
  try{
+  if((req.headers.get("content-type")||"").toLowerCase().startsWith("multipart/form-data")){
+   let form:FormData;try{form=await limitedMultipart(req);}catch{return out({error:"File too large or invalid"},413);}
+   const session=String(form.get("session")||"");
+   const file=form.get("file");
+   const lang=String(form.get("language")||"en");
+   if(!uuidPattern.test(session)||!(file instanceof File)||file.size<1||file.size>maxFile||form.get("consent")!=="true")return out({error:"Invalid attachment"},400);
+   const name=normalizeFilename(file.name);
+   const bytes=new Uint8Array(await file.arrayBuffer()),mime=fileFormat(name,bytes);
+   if(!mime)return out({error:"Unsupported file or invalid format"},415);
+   const token=await hash(session),ip=await hash(secret+"|"+(req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,80)+"|"+new Date().toISOString().slice(0,10));
+   const {data:reserved,error:re}=await db.rpc("oct_llama_reserve_upload",{p_hash:token,p_ip:ip,p_bytes:file.size});
+   if(re)throw re;if(reserved?.error)return out({error:reserved.error==="limit"?"Upload limit reached":"Attachment requires an open chat"},reserved.error==="limit"?429:409);
+   const path=reserved.id+"/"+crypto.randomUUID()+".bin";
+   const {error:uploadError}=await db.storage.from(bucket).upload(path,bytes,{contentType:"application/octet-stream",upsert:false,cacheControl:"no-store"});
+   if(uploadError)throw uploadError;
+   const prefix=lang==="pt"?"Arquivo anexado: ":lang==="es"?"Archivo adjunto: ":"Attached file: ";
+   const {data:record,error:recordError}=await db.rpc("oct_llama_record_upload",{p_conversation:reserved.id,p_path:path,p_name:name,p_size:file.size,p_mime:mime,p_content:prefix+name});
+   if(recordError||record?.error){await db.storage.from(bucket).remove([path]);return out({error:"Unable to record the attachment"},409);}
+   return out({ok:true,status:"human",attachment:{id:record.id,name,size:file.size,mime}});
+  }
   const raw=await req.text();if(raw.length>5000)return out({error:"Request too large"},413);
-  const data=JSON.parse(raw),session=String(data.session||"");
+  const data=JSON.parse(raw);
+  // Authenticated account history: email comes from a verified session, never from the request body.
+  if(["portal_history","portal_thread","portal_attachment"].includes(data.type)){
+   const email=await verifiedEmail(req);if(!email)return out({error:"Verified sign-in required"},401);
+   if(data.type==="portal_history"){
+    const {data:rows,error}=await db.from("oct_llama_conversations").select("id,visitor_name,status,language,created_at,updated_at,ended_at,rating,transcript_status,request_count").eq("visitor_email",email).order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;return out({conversations:rows||[]});
+   }
+   const id=String(data.conversation_id||"");if(!uuidPattern.test(id))return out({error:"Invalid conversation"},400);
+   const {data:c,error}=await db.from("oct_llama_conversations").select("id,visitor_name,status,language,created_at,rating").eq("id",id).eq("visitor_email",email).maybeSingle();
+   if(error)throw error;if(!c)return out({error:"Conversation not found"},404);
+   if(data.type==="portal_thread"){
+    const {data:messages,error:me}=await db.from("oct_llama_messages").select(attachmentFields).eq("conversation_id",c.id).order("id").limit(160);
+    if(me)throw me;return out({conversation:c,messages:messages||[]});
+   }
+   const mid=String(data.message_id||"");if(!numericId.test(mid))return out({error:"Invalid attachment"},400);
+   const {data:m,error:me}=await db.from("oct_llama_messages").select("attachment_path,attachment_name").eq("conversation_id",c.id).eq("id",mid).maybeSingle();
+   if(me)throw me;if(!m?.attachment_path)return out({error:"Attachment not found"},404);
+   return out({url:await signedAttachment(m.attachment_path,m.attachment_name)});
+  }
+  const session=String(data.session||"");
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session))return out({error:"Invalid session"},400);
   const token=await hash(session);
   const lang=(["pt","es","en"].includes(data.language)?data.language:"en") as keyof typeof t;
@@ -76,8 +162,15 @@ Deno.serve(async req=>{
   if(data.type==="read"){
    const c=await loadConversation();
    if(!c)return out({messages:[],status:"open",profile:safeProfile(null)});
-   const {data:m,error:me}=await db.from("oct_llama_messages").select("id,role,content,action,product,created_at").eq("conversation_id",c.id).order("id").limit(160);
+   const {data:m,error:me}=await db.from("oct_llama_messages").select(attachmentFields).eq("conversation_id",c.id).order("id").limit(160);
    if(me)throw me;return out({messages:m,status:c.status,profile:safeProfile(c)});
+  }
+  if(data.type==="attachment_download"){
+   const c=await loadConversation();if(!c)return out({error:"Conversation not found"},404);
+   const mid=String(data.message_id||"");if(!numericId.test(mid))return out({error:"Invalid attachment"},400);
+   const {data:m,error}=await db.from("oct_llama_messages").select("attachment_path,attachment_name").eq("conversation_id",c.id).eq("id",mid).maybeSingle();
+   if(error)throw error;if(!m?.attachment_path)return out({error:"Attachment not found"},404);
+   return out({url:await signedAttachment(m.attachment_path,m.attachment_name)});
   }
   const validEmail=(value:string)=>value.length<=254&&/^[^\s@<>\x00-\x1f]+@[^\s@<>\x00-\x1f]+\.[^\s@<>\x00-\x1f]+$/.test(value);
   if(data.type==="profile"){
@@ -111,7 +204,13 @@ Deno.serve(async req=>{
       const labels:any={en:{user:"Customer",staff:"OCT Team",assistant:"Sr. Lhama",subject:"Your Orlando Custom Tees support transcript",intro:"Here is the support conversation you requested."},pt:{user:"Cliente",staff:"Equipe OCT",assistant:"Sr. Lhama",subject:"Seu histórico de atendimento Orlando Custom Tees",intro:"Segue a cópia do atendimento que você solicitou."},es:{user:"Cliente",staff:"Equipo OCT",assistant:"Sr. Lhama",subject:"Tu historial de atención Orlando Custom Tees",intro:"Aquí está la copia de la conversación que solicitaste."}};
       const l=labels[c.language]||labels.en;
       const transcript=(messages||[]).map((m:any)=>l[m.role]+": "+m.content).join("\n\n").slice(0,35000);
-      const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"oct-chat-transcript-"+c.id},body:JSON.stringify({from:"Orlando Custom Tees <info@orlandocustomtees.com>",to:[email],subject:l.subject,text:l.intro+"\n\n"+transcript+"\n\nOrlando Custom Tees · https://orlandocustomtees.com"}),signal:AbortSignal.timeout(12000)});
+      const messageLang=c.language||"en";
+      const extras:any={en:{title:"Your support conversation",button:"View chat history & orders",note:"Sign in securely using the same email address to view your chat history, attachments and orders.",label:"CUSTOMER SUPPORT"},pt:{title:"Seu atendimento Orlando Custom Tees",button:"Acessar histórico e pedidos",note:"Entre com o mesmo e-mail para consultar suas conversas, anexos e pedidos com segurança.",label:"ATENDIMENTO AO CLIENTE"},es:{title:"Tu conversación con Orlando Custom Tees",button:"Ver historial y pedidos",note:"Inicia sesión con el mismo correo para consultar tus conversaciones, archivos y pedidos de forma segura.",label:"ATENCIÓN AL CLIENTE"}};
+      const x=extras[messageLang]||extras.en;
+      const portal="https://orlandocustomtees.com/customer.html"+(messageLang==="en"?"":"?lang="+encodeURIComponent(messageLang))+"#account-chat-history";
+      const html=customerEmail({title:x.title,preheader:l.intro,label:x.label,content:'<p>'+escapeHtml(l.intro)+'</p>'+customerButton(x.button,portal)+'<p style="font-size:14px;color:#435970">'+escapeHtml(x.note)+'</p><table style="width:100%;border-collapse:collapse">'+(messages||[]).map((m:any)=>'<tr><td style="padding:12px 10px;border-bottom:1px solid #dce6ef;background:'+(m.role==="user"?"#f3f7fb":"#fff")+'"><p style="font-size:12px;font-weight:bold;color:#07597e;margin:0 0 5px">'+escapeHtml(l[m.role])+' · '+escapeHtml(new Date(m.created_at).toLocaleString(messageLang==="pt"?"pt-BR":messageLang==="es"?"es-US":"en-US",{timeZone:"America/New_York"}))+'</p><p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">'+escapeHtml(m.content).replace(/\n/g,"<br>")+'</p></td></tr>').join("")+'</table>'+customerButton(x.button,portal)});
+
+      const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"oct-chat-transcript-"+c.id},body:JSON.stringify({from:"Orlando Custom Tees <info@orlandocustomtees.com>",to:[email],subject:l.subject,text:l.intro+"\n\n"+transcript+"\n\n"+x.note+"\n"+portal,html}),signal:AbortSignal.timeout(12000)});
       if(response.ok)transcriptStatus="sent";else console.warn("OCT transcript provider status="+response.status);
      }
     }

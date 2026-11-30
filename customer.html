@@ -10,7 +10,7 @@
 .account-toolbar a:first-child{background:#edf8ff;border-color:#c0e3f3}
 .account-toolbar strong{border-radius:20px;padding:0 6px;background:#e6f4fa}
 .account-identity{margin-left:auto;font-size:12px;color:#506781;overflow-wrap:anywhere}
-#account-orders,#account-quotes,#account-messages,.account-order{scroll-margin-top:110px}
+#account-orders,#account-quotes,#account-messages,#account-chat-history,.account-order{scroll-margin-top:110px}
 .account-fold summary{cursor:pointer;font-weight:750;color:#183450}
 .account-fold:not([open]){padding-block:15px}
 .account-order-title{font-size:21px;margin:9px 0 12px}
@@ -37,20 +37,22 @@
 #customerAuth[hidden],#customerContent[hidden],#customerLogout[hidden],#customerOtpForm[hidden]{display:none!important}
 #customerOtpForm{margin-top:18px;border-top:1px solid #dbe7ef;padding-top:16px}
 #customerOtp{max-width:320px;letter-spacing:5px;font-size:22px;text-align:center}
+#customerChatHistory{display:grid;gap:10px;margin-top:12px}.account-chat-row{border:1px solid #dce8ef;background:#f8fbfd;border-radius:11px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;flex-wrap:wrap}.account-chat-row strong,.account-chat-row small{display:block;overflow-wrap:anywhere}.account-chat-row small{color:#536f84;font-size:12px}.account-chat-thread{margin-top:15px;border:1px solid #dbe8ef;border-radius:12px;padding:12px;background:#f5f9fc;max-height:550px;overflow:auto;display:grid;gap:8px}.account-chat-message{max-width:95%;padding:10px;border:1px solid #dae7ee;background:white;border-radius:10px;overflow-wrap:anywhere}.account-chat-message.user{justify-self:end;background:#102749;color:#fff}.account-chat-message small{display:block;font-size:11px}.account-chat-message p{white-space:pre-wrap;margin:4px 0}.account-chat-file{background:#e9f8fc;border:1px solid #b9ddeb;color:#076b88;padding:7px;border-radius:8px;text-align:left;font-weight:bold;overflow-wrap:anywhere;max-width:100%}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/site.js?v=launch2" defer></script><script src="js/language.js?v=7" defer></script><link rel="stylesheet" href="css/page-refresh.css?v=1"></head><body>
 <div class="benefitbar"><div class="container inner"></div></div>
 <header class="header"><div class="container header-inner"><a aria-label="Orlando Custom Tees homepage" href="index.html"><img alt="Orlando Custom Tees official logo" class="logo" height="165" src="assets/images/logo-header-animated.gif" width="527"/></a><nav aria-label="Main navigation" class="mainnav"><a href="index.html">Home</a><a href="apparel.html">Apparel</a><a href="business-uniforms-orlando.html">Uniforms</a><a href="work.html">Portfolio</a><a href="reviews.html">Reviews</a><a href="how-it-works.html">How It Works</a><a href="contact.html">Contact</a></nav><div class="header-actions"><a class="btn btn-outline btn-sm" href="customer.html" aria-label="Customer account and order tracking">My Account</a><a class="btn btn-pink btn-sm" href="quote.html">Get a Free Quote <span aria-hidden="true">→</span></a><button aria-controls="mobileMenu" aria-expanded="false" aria-label="Open navigation" class="menu-btn" data-menu-toggle="" type="button">☰</button></div></div><nav aria-label="Mobile navigation" class="mobile-menu" data-menu="" id="mobileMenu"><a href="index.html">Home</a><a href="apparel.html">Apparel</a><a href="business-uniforms-orlando.html">Uniforms</a><a href="work.html">Portfolio</a><a href="reviews.html">Reviews</a><a href="how-it-works.html">How It Works</a><a href="contact.html">Contact</a><a class="active" aria-current="page" href="customer.html">My Account</a></nav></header>
 <main id="main"><section class="oct-page-hero"><div class="oct-page-hero__media"><img src="assets/page-banners/sr-lhama-contact.webp" alt="" fetchpriority="high"></div><div class="oct-page-hero__copy"><span class="eyebrow">YOUR ORLANDO CUSTOM TEES ACCOUNT</span><h1>My Account</h1><p class="lead">Track your orders, review saved requests and reuse artwork from previous orders.</p></div></section><div class="account-layout"><div class="account-header"><button class="btn btn-outline" type="button" id="customerLogout" hidden>Sign out</button></div>
-<section id="customerAuth" class="account-card" hidden><h2>Sign in securely</h2><p>Enter the same email address you used to request an estimate. We'll send you a verification code and secure sign-in link. No password is required.</p><form id="customerLogin"><label for="customerEmail">Email address</label><input required type="email" id="customerEmail" autocomplete="email" placeholder="you@business.com"><button type="submit" class="btn btn-pink" id="customerSend">Send Sign-In Code or Link</button></form><form id="customerOtpForm" hidden><label for="customerOtp">Enter the verification code from your email</label><input id="customerOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="00000000" required><button type="submit" class="btn btn-pink" id="customerVerify">Verify &amp; Sign In</button><p class="account-help">You can also use the secure link in your email or request a new code above.</p></form><p class="account-help">Your first estimate does not require an account. Your email must be verified before requests become visible here.</p><p id="loginInfo" role="status"></p></section>
+<section id="customerAuth" class="account-card" hidden><h2>Sign in securely</h2><p>Enter the same email address you used for an estimate or chat conversation. We'll send you a verification code and secure sign-in link. No password is required.</p><form id="customerLogin"><label for="customerEmail">Email address</label><input required type="email" id="customerEmail" autocomplete="email" placeholder="you@business.com"><button type="submit" class="btn btn-pink" id="customerSend">Send Sign-In Code or Link</button></form><form id="customerOtpForm" hidden><label for="customerOtp">Enter the verification code from your email</label><input id="customerOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" placeholder="00000000" required><button type="submit" class="btn btn-pink" id="customerVerify">Verify &amp; Sign In</button><p class="account-help">You can also use the secure link in your email or request a new code above.</p></form><p class="account-help">Your first estimate does not require an account. Your email must be verified before requests become visible here.</p><p id="loginInfo" role="status"></p></section>
 <section id="customerContent" hidden>
 <nav class="account-toolbar" aria-label="Account sections">
-<a href="#account-orders">My Orders <strong id="orderCount">0</strong></a><a href="#account-quotes" data-account-open="account-quotes">My Requests <strong id="quoteCount">0</strong></a><a href="#account-messages" data-account-open="account-messages">Messages</a>
+<a href="#account-orders">My Orders <strong id="orderCount">0</strong></a><a href="#account-quotes" data-account-open="account-quotes">My Requests <strong id="quoteCount">0</strong></a><a href="#account-messages" data-account-open="account-messages">Messages</a><a href="#account-chat-history" data-account-open="account-chat-history">Chat history <strong id="chatCount">0</strong></a>
 <span class="account-identity">Signed in as <strong id="customerIdentity"></strong></span></nav>
 <section class="account-card" id="account-orders"><h2>Order tracking</h2><div id="customerOrders"><p>Loading orders...</p></div></section>
 <details class="account-card account-fold" id="account-quotes"><summary>Quotes &amp; Reorders</summary><div id="customerQuotes"><p>Loading your requests...</p></div></details>
 <details class="account-card account-fold" id="account-messages"><summary>Messages</summary><div id="customerMessages"><p>Select a quote to view its conversation.</p></div></details>
+<details class="account-card account-fold" id="account-chat-history"><summary>Chat history</summary><p>View your verified chat conversations and attachments.</p><div id="customerChatHistory"><p>Loading chat history...</p></div><div id="customerChatThread"></div></details>
 </section>
 <div id="accountLoading" role="status">Checking your secure session...</div>
 </div></main><footer class="footer"><div class="container"><div class="copyright"><span>© 2026 Orlando Custom Tees · Yama Services LLC</span><span><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></span></div></div></footer>
@@ -82,7 +84,8 @@ async function start(){
   $("customerIdentity").textContent=current.email||"Customer";
   const claim=await sup.rpc("oct_claim_my_quotes");
   if(claim.error)console.warn("Could not link some previous requests",claim.error);
-  await refresh();
+  await Promise.all([refresh(),loadChatHistory()]);
+  if(location.hash==="#account-chat-history"){const section=$("account-chat-history");section.open=true;section.scrollIntoView({block:"start"});}
  }catch(e){$("accountLoading").textContent="Unable to load customer information.";console.error(e)}finally{starting=false}
 }
 
@@ -303,6 +306,35 @@ async function refresh(){
  });
  $("customerQuotes").querySelectorAll(".messageQuote").forEach(btn=>btn.onclick=()=>openMessages(btn.dataset.id));
  $("customerQuotes").querySelectorAll(".editQuote").forEach(btn=>btn.onclick=()=>openEditor(qs.find(q=>q.id===btn.dataset.id)));
+}
+const chatPortalCopy={
+ en:{empty:"No chat conversations are linked to this verified email.",error:"Unable to load chat history. Please try again.",loading:"Loading chat history…",view:"View conversation",download:"Download",downloadError:"Unable to download attachment.",visit:"Visitor",team:"OCT team",bot:"Sr. Lhama",open:"Open",human:"Human support",resolved:"Closed",rating:"Rating",conversation:"Conversation"},
+ pt:{empty:"Não há conversas vinculadas a este e-mail verificado.",error:"Não foi possível carregar o histórico. Tente novamente.",loading:"Carregando histórico…",view:"Ver conversa",download:"Baixar",downloadError:"Não foi possível baixar o anexo.",visit:"Cliente",team:"Equipe OCT",bot:"Sr. Lhama",open:"Aberta",human:"Atendimento humano",resolved:"Encerrada",rating:"Avaliação",conversation:"Conversa"},
+ es:{empty:"No hay conversaciones vinculadas a este correo verificado.",error:"No se pudo cargar el historial. Inténtalo de nuevo.",loading:"Cargando historial…",view:"Ver conversación",download:"Descargar",downloadError:"No se pudo descargar el archivo.",visit:"Cliente",team:"Equipo OCT",bot:"Sr. Lhama",open:"Abierta",human:"Atención humana",resolved:"Cerrada",rating:"Calificación",conversation:"Conversación"}
+};
+const chatText=()=>chatPortalCopy[(new URLSearchParams(location.search).get("lang")||localeTag()).slice(0,2)]||chatPortalCopy.en;
+const chatEl=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;return a;};
+let chatThreadEpoch=0;
+async function loadChatHistory(){
+ const target=$("customerChatHistory"),thread=$("customerChatThread"),l=chatText();if(!current||!target)return;
+ target.replaceChildren(chatEl("p","",l.loading));thread.replaceChildren();
+ const {data,error}=await sup.functions.invoke("oct-llama-chat",{body:{type:"portal_history"}});
+ if(error||!Array.isArray(data?.conversations)){target.replaceChildren(chatEl("p","",l.error));return;}
+ $("chatCount").textContent=String(data.conversations.length);target.replaceChildren();
+ if(!data.conversations.length){target.append(chatEl("p","",l.empty));return;}
+ for(const c of data.conversations){const row=chatEl("div","account-chat-row"),info=chatEl("div");info.append(chatEl("strong","",c.visitor_name||l.conversation),chatEl("small","",new Date(c.created_at).toLocaleString(localeTag())+" · "+(l[c.status]||c.status)+(c.rating?" · "+l.rating+": "+c.rating+"/5":"")));const btn=chatEl("button","btn secondary",l.view);btn.type="button";btn.onclick=()=>loadChatThread(c.id);row.append(info,btn);target.append(row);}
+}
+async function loadChatThread(id){
+ const target=$("customerChatThread"),l=chatText(),epoch=++chatThreadEpoch;
+ target.replaceChildren(chatEl("p","",l.loading));
+ const {data,error}=await sup.functions.invoke("oct-llama-chat",{body:{type:"portal_thread",conversation_id:id}});
+ if(epoch!==chatThreadEpoch)return;
+ if(error||!data?.messages){target.replaceChildren(chatEl("p","",l.error));return;}
+ const box=chatEl("div","account-chat-thread");box.append(chatEl("strong","",l.conversation+" · "+(data.conversation?.visitor_name||"")));
+ for(const m of data.messages){const item=chatEl("div","account-chat-message "+m.role);item.append(chatEl("small","",(m.role==="user"?l.visit:m.role==="staff"?l.team:l.bot)+" · "+new Date(m.created_at).toLocaleString(localeTag())),chatEl("p","",m.content));
+  if(m.attachment_name){const btn=chatEl("button","account-chat-file","📎 "+m.attachment_name+" · "+l.download);btn.type="button";btn.onclick=async()=>{btn.disabled=true;try{const {data:r,error:err}=await sup.functions.invoke("oct-llama-chat",{body:{type:"portal_attachment",conversation_id:id,message_id:String(m.id)}});if(err||!r?.url)throw Error("download");const a=chatEl("a");a.href=r.url;a.download="";a.rel="noopener noreferrer";document.body.append(a);a.click();a.remove();}catch{alert(l.downloadError);}finally{btn.disabled=false;}};item.append(btn);}
+  box.append(item);}
+ target.replaceChildren(box);target.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 async function openMessages(id){
  $("account-messages").open=true;

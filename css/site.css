@@ -386,3 +386,8 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
 .oct-llama-life-note,.oct-llama-life-error,.oct-llama-life-result{color:#5a7187;font-size:11px;line-height:1.45;text-align:center;margin:0}
 .oct-llama-life-result{font-size:13px;margin:0 0 12px}
 .oct-llama-keyboard .oct-llama-life-mascot{height:60px;width:60px}
+/* Private chat files and staff-only notification indicator. */
+.oct-llama-attach{flex:none;width:42px;height:48px;border:1px solid #c9dce8;border-radius:12px;background:#f2f9fc;color:#087b9f;display:grid;place-content:center;font-size:20px!important;padding:0}
+.oct-llama-attach:disabled{opacity:.5}.oct-llama-file-action{display:grid;gap:4px;width:100%;min-width:0;padding:9px;margin-top:7px;border:1px solid #badde9;border-radius:10px;background:#f0faff;color:#08799a;font-size:12px!important;text-align:left;overflow-wrap:anywhere}.oct-llama-file-action small{font-size:10px;color:#526b83}.oct-llama-file-action:disabled{opacity:.6}
+.oct-llama-unread{position:absolute;top:-8px;right:-8px;z-index:4;background:#ef008b;border:2px solid #fff;color:#fff;min-width:25px;height:25px;padding:0 4px;border-radius:50%;display:grid;place-content:center;font-size:11px;font-weight:800}
+.oct-llama-sound{font-size:13px!important;color:#087b9f}
