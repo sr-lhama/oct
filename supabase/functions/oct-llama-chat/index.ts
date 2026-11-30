@@ -107,6 +107,21 @@ function salesReply(raw:any,history:any[],lang:string):Reply{
  const last=String(history.filter(m=>m.role==="user").at(-1)?.content||"");
  const explicit=latestQuantity(history);
  const quantity=explicit??(Number.isInteger(raw.quantity)&&raw.quantity>0?raw.quantity:null);
+ const n=normalized(last);
+ const userTurns=history.filter(m=>m.role==="user"&&!m.attachment_name);
+ const langKey=(["pt","es","en"].includes(lang)?lang:"en") as keyof typeof t;
+ const directHuman=fallback(last,langKey,"open").action==="contact";
+ if(userTurns.length===1&&quantity===null&&!directHuman&&!linkRequested(last)&&/\b(aniversario|birthday|cumpleanos)\b/.test(n)&&!raw.artwork_known){
+  const first={pt:"Que legal! Parabéns pela ocasião! 🎉 Podemos preparar camisetas especiais para a comemoração. Para começar, quantas camisetas você precisa? Já tem a arte que gostaria de estampar ou precisa de ajuda com o desenho?",en:"How exciting! Happy birthday to the guest of honor! 🎉 We can help plan special shirts for the celebration. How many shirts do you need, and do you already have the artwork or need help with the design?",es:"¡Qué alegría! ¡Feliz cumpleaños! 🎉 Podemos preparar camisetas especiales para la celebración. ¿Cuántas camisetas necesitas? ¿Ya tienes el diseño o necesitas ayuda para crearlo?"};
+  return {text:first[langKey],action:"none",product:null};
+ }
+ const justStated=latestQuantity([{role:"user",content:last}]);
+ const exceptionRequested=/\b(exception|special order|excecao|pedido especial|excepcion|pedido especial)\b/.test(n);
+ if(justStated!==null&&justStated>0&&justStated<12&&!directHuman&&!exceptionRequested){
+  const small={pt:"Entendi! Nosso pedido mínimo padrão é de 12 peças, mas podemos solicitar uma análise especial se você preferir manter "+justStated+" peças.",en:"Got it! Our standard minimum is 12 pieces, but we can ask our team to review a special order if you prefer to keep "+justStated+" pieces.",es:"¡Entendido! Nuestro mínimo estándar es de 12 prendas, pero podemos solicitar una revisión especial si prefieres mantener "+justStated+" prendas."};
+  const follow={pt:raw.artwork_known?(raw.sizes_known?"Você gostaria de aumentar a quantidade ou prefere a análise especial?":"Quais são os tamanhos das camisetas?"):(raw.sizes_known?"Você já tem a arte que deseja estampar?":"Você já tem a arte que deseja estampar e quais são os tamanhos das camisetas (adulto ou infantil)?"),en:raw.artwork_known?(raw.sizes_known?"Would you like to increase the quantity or request a special review?":"What shirt sizes do you need?"):(raw.sizes_known?"Do you already have the artwork you want printed?":"Do you already have the artwork, and what sizes do you need (adult or youth)?"),es:raw.artwork_known?(raw.sizes_known?"¿Prefieres aumentar la cantidad o solicitar una revisión especial?":"¿Qué tallas necesitas?"):(raw.sizes_known?"¿Ya tienes el diseño que quieres estampar?":"¿Ya tienes el diseño y cuáles son las tallas (adulto o infantil)?")};
+  return {text:small[langKey]+" "+follow[langKey],action:"none",product:r.product};
+ }
  if(["quote","catalog","design"].includes(r.action)){
   const ready=raw.sales_stage==="ready"&&quantity!==null&&quantity>=12&&raw.artwork_known===true&&raw.color_known===true&&raw.sizes_known===true;
   const requested=raw.sales_stage==="requested_link"&&linkRequested(last);
