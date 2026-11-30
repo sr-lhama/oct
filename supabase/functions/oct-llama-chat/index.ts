@@ -68,21 +68,71 @@ Deno.serve(async req=>{
   const data=JSON.parse(raw),session=String(data.session||"");
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session))return out({error:"Invalid session"},400);
   const token=await hash(session);
-  if(data.type==="read"){
-   const {data:c,error}=await db.from("oct_llama_conversations").select("id,status").eq("token_hash",token).maybeSingle();
-   if(error)throw error;
-   if(!c)return out({messages:[],status:"open"});
-   const {data:m,error:me}=await db.from("oct_llama_messages").select("id,role,content,action,product,created_at").eq("conversation_id",c.id).order("id").limit(100);
-   if(me)throw me;return out({messages:m,status:c.status});
-  }
   const lang=(["pt","es","en"].includes(data.language)?data.language:"en") as keyof typeof t;
+  const ip=await hash(secret+"|"+(req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,80)+"|"+new Date().toISOString().slice(0,10));
+  const profileFields="id,status,language,visitor_name,visitor_email,agent_accepted_at,ended_at,survey_completed_at,transcript_status";
+  const loadConversation=async()=>{const {data:c,error}=await db.from("oct_llama_conversations").select(profileFields).eq("token_hash",token).maybeSingle();if(error)throw error;return c;};
+  const safeProfile=(c:any)=>({name:c?.visitor_name||"",email:c?.visitor_email||"",accepted:!!c?.agent_accepted_at,surveyCompleted:!!c?.survey_completed_at,transcriptStatus:c?.transcript_status||"not_requested"});
+  if(data.type==="read"){
+   const c=await loadConversation();
+   if(!c)return out({messages:[],status:"open",profile:safeProfile(null)});
+   const {data:m,error:me}=await db.from("oct_llama_messages").select("id,role,content,action,product,created_at").eq("conversation_id",c.id).order("id").limit(160);
+   if(me)throw me;return out({messages:m,status:c.status,profile:safeProfile(c)});
+  }
+  const validEmail=(value:string)=>value.length<=254&&/^[^\s@<>\x00-\x1f]+@[^\s@<>\x00-\x1f]+\.[^\s@<>\x00-\x1f]+$/.test(value);
+  if(data.type==="profile"){
+   const name=String(data.name||"").trim(),email=String(data.email||"").trim().toLowerCase();
+   if(!name||name.length>100||/[\x00-\x1f]/.test(name)||email&&!validEmail(email)||data.consent!==true)return out({error:"Invalid contact details"},400);
+   const {data:r,error}=await db.rpc("oct_llama_begin",{p_hash:token,p_lang:lang,p_ip:ip,p_name:name,p_email:email||null});
+   if(error)throw error;if(r.limited)return out({error:"Limit reached"},429);
+   const c=await loadConversation();return out({ok:true,status:c?.status||"open",profile:safeProfile(c)});
+  }
+  if(data.type==="finish"){
+   const c=await loadConversation();if(!c)return out({error:"Conversation not found"},404);
+   if(c.survey_completed_at)return out({ok:true,transcriptStatus:c.transcript_status});
+   const phone=String(data.phone||"").trim();
+   const rating=data.rating==null?null:Number(data.rating),want=data.transcript===true;
+   const email=String(c.visitor_email||data.email||"").trim().toLowerCase();
+   if(phone&&(phone.length>40||!/^[-+(). 0-9xX]+$/.test(phone)||phone.replace(/\D/g,"").length<7)||rating!==null&&(!Number.isInteger(rating)||rating<1||rating>5)||want&&!validEmail(email)||data.consent!==true)return out({error:"Invalid survey details"},400);
+   const now=new Date().toISOString();
+   const {data:closed,error:ce}=await db.from("oct_llama_conversations").update({status:"resolved",ended_at:c.ended_at||now,survey_completed_at:now,visitor_phone:phone||null,rating,visitor_email:c.visitor_email||email||null,transcript_requested:want,transcript_status:want?"pending":"not_requested",updated_at:now}).eq("id",c.id).is("survey_completed_at",null).select("id").maybeSingle();
+   if(ce)throw ce;if(!closed){const again=await loadConversation();return out({ok:true,transcriptStatus:again?.transcript_status||"pending"});}
+   if(!want)return out({ok:true,transcriptStatus:"not_requested"});
+   let transcriptStatus="failed";
+   try{
+    const {data:allowed,error:limitError}=await db.rpc("oct_llama_reserve_transcript",{p_ip:ip,p_recipient:await hash(secret+"|"+email)});
+    if(limitError)throw limitError;
+    if(!allowed)transcriptStatus="rate_limited";
+    else{
+     const resend=Deno.env.get("RESEND_API_KEY");
+     if(resend){
+      const {data:messages,error:me}=await db.from("oct_llama_messages").select("role,content,created_at").eq("conversation_id",c.id).order("id").limit(160);
+      if(me)throw me;if(!(messages||[]).length)throw new Error("Empty transcript");
+      const labels:any={en:{user:"Customer",staff:"OCT Team",assistant:"Sr. Lhama",subject:"Your Orlando Custom Tees support transcript",intro:"Here is the support conversation you requested."},pt:{user:"Cliente",staff:"Equipe OCT",assistant:"Sr. Lhama",subject:"Seu histórico de atendimento Orlando Custom Tees",intro:"Segue a cópia do atendimento que você solicitou."},es:{user:"Cliente",staff:"Equipo OCT",assistant:"Sr. Lhama",subject:"Tu historial de atención Orlando Custom Tees",intro:"Aquí está la copia de la conversación que solicitaste."}};
+      const l=labels[c.language]||labels.en;
+      const transcript=(messages||[]).map((m:any)=>l[m.role]+": "+m.content).join("\n\n").slice(0,35000);
+      const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+resend,"Content-Type":"application/json","Idempotency-Key":"oct-chat-transcript-"+c.id},body:JSON.stringify({from:"Orlando Custom Tees <info@orlandocustomtees.com>",to:[email],subject:l.subject,text:l.intro+"\n\n"+transcript+"\n\nOrlando Custom Tees · https://orlandocustomtees.com"}),signal:AbortSignal.timeout(12000)});
+      if(response.ok)transcriptStatus="sent";else console.warn("OCT transcript provider status="+response.status);
+     }
+    }
+   }catch{console.warn("OCT transcript unavailable");}
+   await db.from("oct_llama_conversations").update({transcript_status:transcriptStatus,transcript_sent_at:transcriptStatus==="sent"?new Date().toISOString():null}).eq("id",c.id);
+   return out({ok:true,transcriptStatus});
+  }
   const msg=String(data.message||"").trim();
   if(!msg||msg.length>1000||data.consent!==true)return out({error:"Message or consent required"},400);
-  const ip=await hash(secret+"|"+(req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,80)+"|"+new Date().toISOString().slice(0,10));
+  if(data.human_chat_version===2){
+   const existing=await loadConversation();
+   if(!existing?.visitor_name)return out({error:"Name required"},400);
+   if(existing.status==="resolved")return out({error:"Conversation closed"},409);
+  }
   const {data:r,error}=await db.rpc("oct_llama_reserve",{p_hash:token,p_lang:lang,p_ip:ip,p_ai_ready:!!aiKey});
   if(error)throw error;if(r.limited)return out({error:"Limit reached"},429);
   const {error:insertError}=await db.from("oct_llama_messages").insert({conversation_id:r.id,role:"user",content:msg});
   if(insertError)throw insertError;
+  // The agent—not the automated assistant—owns conversations in the human queue.
+  // Older clients may still display a transient acknowledgement, but no bot reply is stored.
+  if(r.status==="human")return out({reply:data.human_chat_version===2?null:{text:t[lang].waiting,action:"none",product:null},mode:"human",status:"human"});
   let reply=fallback(msg,lang,r.status);
   let mode="guide";
   if(r.ai&&reply.action!=="contact"&&aiKey){
@@ -95,10 +145,11 @@ Deno.serve(async req=>{
    }
   }
   if(reply.action==="contact"){
-   await db.from("oct_llama_conversations").update({status:"human"}).eq("id",r.id);
+   const {error:handoffError}=await db.from("oct_llama_conversations").update({status:"human",agent_accepted_at:null}).eq("id",r.id);
+   if(handoffError)throw handoffError;
   }
   const {error:re}=await db.from("oct_llama_messages").insert({conversation_id:r.id,role:"assistant",content:reply.text,action:reply.action,product:reply.product});
   if(re)throw re;
-  return out({reply,mode,status:reply.action==="contact"?"human":r.status});
+  return out({reply,mode:reply.action==="contact"?"human":mode,status:reply.action==="contact"?"human":r.status});
  }catch(e){console.error("OCT chat request failed",e instanceof Error?e.name:"database");return out({error:"Chat temporarily unavailable"},503);}
 });
