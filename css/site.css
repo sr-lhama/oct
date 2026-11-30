@@ -413,3 +413,31 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
 @keyframes oct-live-wave{from{transform:scaleY(.3)}to{transform:scaleY(1.9)}}
 @media(prefers-reduced-motion:reduce){.oct-live-wave i{animation:none}}
 @media(max-width:360px){.oct-llama-call{padding:12px;gap:8px}.oct-live-avatar{width:85px;height:85px}}
+
+/* Full-body animated Sr. Lhama. Transparent canvas is visual only; the button
+   occupies just the character's area, so the rest of the page remains clickable. */
+.oct-llama-animated-mascot,.oct-llama-animated-label{display:none}
+.oct-llama-launcher.oct-llama-character-ready{--stage-width:432px;display:block;width:138px;height:194px;min-height:0;max-width:none;padding:0;border:0;background:transparent;box-shadow:none;border-radius:18px;isolation:isolate}
+.oct-llama-character-ready.oct-llama-character-intro{height:272px}
+.oct-llama-character-ready .oct-llama-launch-mascot,.oct-llama-character-ready .oct-llama-launch-copy,.oct-llama-character-ready .oct-llama-launch-bubble{display:none}
+.oct-llama-character-ready .oct-llama-animated-mascot{display:block;position:absolute;width:var(--stage-width);max-width:none;height:auto;bottom:25px;left:50%;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 4px 4px #10274930);user-select:none;-webkit-user-drag:none}
+.oct-llama-character-ready .oct-llama-animated-label{position:absolute;display:flex;align-items:center;justify-content:center;gap:5px;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap;background:#102749;color:white;padding:5px 9px;border-radius:15px;box-shadow:0 4px 13px #10274930;font-size:10px;line-height:1.2}
+.oct-llama-animated-label strong{font-weight:850;font-size:11px}.oct-llama-animated-label small{font-size:9px;color:#d8f5ff}
+.oct-llama-character-intro .oct-llama-animated-label{opacity:0;pointer-events:none}
+.oct-llama-animation-toggle{position:absolute;right:0;bottom:28px;z-index:5;width:23px;height:23px;padding:0;border:1px solid #cfe0ee;background:#fff;color:#102749;border-radius:50%;font-size:10px!important;display:grid;place-items:center;box-shadow:0 2px 7px #10274920}
+.oct-llama-character-ready .oct-llama-unread{top:20px;right:0}
+.oct-llama-character-ready:hover .oct-llama-animated-label{background:#ef008b}
+.oct-llama-channel-choices{display:grid;gap:7px;max-width:210px}
+.oct-llama-channel-choices .oct-llama-primary,.oct-llama-channel-choices .oct-llama-call-entry{display:flex;align-items:center;justify-content:flex-start;gap:9px;text-align:left;width:100%;max-width:none;min-height:42px;margin:0;padding:10px 12px;font-size:13px!important;font-weight:800!important;border-radius:12px}
+.oct-llama-channel-choices .oct-llama-primary svg{width:17px;height:17px}
+.oct-llama-phone-symbol{width:17px;font-size:20px;line-height:1}
+.oct-llama-channel-choices .oct-llama-call-entry{background:white;border:1px solid #0a7b9b;color:#075d7e}
+@media(max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1000px){
+ .oct-llama-launcher.oct-llama-character-ready{--stage-width:320px;width:105px;height:145px}
+ .oct-llama-character-ready.oct-llama-character-intro{height:204px}
+ .oct-llama-character-ready .oct-llama-animated-mascot{bottom:23px}
+ .oct-llama-character-ready .oct-llama-animated-label{gap:4px;padding:5px 7px}
+ .oct-llama-animated-label strong{font-size:10px}.oct-llama-animated-label small{font-size:8px}
+ .oct-llama-animation-toggle{width:21px;height:21px;bottom:26px;right:-2px}
+}
+@media(max-height:440px){.oct-llama-launcher.oct-llama-character-ready{--stage-width:240px;width:90px;height:116px}.oct-llama-character-ready.oct-llama-character-intro{height:161px}}

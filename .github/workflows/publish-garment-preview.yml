@@ -11,6 +11,9 @@ on:
       - 'scripts/public-site.htaccess'
       - 'assets/fonts/**'
       - 'assets/images/logo-card.webp'
+      - 'assets/images/sr-lhama-entrance-v1.webp'
+      - 'assets/images/sr-lhama-idle-v1.webp'
+      - 'assets/images/sr-lhama-seated-v1.webp'
       - 'assets/images/logo-header-animated.webp'
       - 'assets/images/orlando-custom-tees-share.jpg'
       - '*.html'
@@ -85,6 +88,9 @@ jobs:
               "js/artwork.js", "js/garment-catalog.js",
               "js/gildan-64000.js", "js/quote-site.js",
               "css/page-refresh.css", "js/product-banner.js", "js/locale-es.json", "js/locale-pt.json",
+              "assets/images/sr-lhama-entrance-v1.webp",
+              "assets/images/sr-lhama-idle-v1.webp",
+              "assets/images/sr-lhama-seated-v1.webp",
               "assets/images/brand-gildan.webp",
               "assets/images/brand-nextlevel.webp",
               "assets/page-banners/sr-lhama-lost.webp",

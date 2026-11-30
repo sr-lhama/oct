@@ -236,6 +236,7 @@
   const icons={home:'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',messages:'M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-5a8.5 8.5 0 1 1 15-3.5z',help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 4h.01',quote:'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',catalog:'M8 3 3 6l-1 5 5 2v8h10v-8l5-2-1-5-5-3a4 4 0 0 1-8 0z',design:'M13 3 3 13v8h8L21 11l-8-8zM10 6l8 8M3 13l8 8',portal:'M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10M3 22v-3a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v3',rush:'M13 2 4 13h7l-1 9 10-12h-8z',shipping:'M3 6h12v12H3zM15 10h4l3 4v4h-7zM7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4',human:'M3 14v-3a9 9 0 0 1 18 0v3M3 12h3v6H3zM18 12h3v6h-3zM20 18c0 3-3 3-7 3',arrow:'M9 5l7 7-7 7',close:'M6 6l12 12M18 6 6 18',send:'M12 19V5m-6 6 6-6 6 6'};
   function icon(name){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.9');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',icons[name]||icons.messages);s.append(p);return s;}
   const mascot=(cls)=>{const img=el('img',cls);img.src='/assets/images/sr-lhama-chat.webp';img.alt='';img.decoding='async';img.width=240;img.height=240;return img;};
+  const choiceCopy=({en:{greeting:'Hi! I’m Sr. Lhama.',question:'How would you like to talk to me?',chat:'Live chat',voice:'Voice call',tap:'Chat or call',pause:'Pause mascot animation',play:'Play mascot animation'},pt:{greeting:'Olá! Eu sou o Sr. Lhama.',question:'Como você prefere falar comigo?',chat:'Chat por texto',voice:'Ligação por voz',tap:'Chat ou voz',pause:'Pausar animação',play:'Reproduzir animação'},es:{greeting:'¡Hola! Soy Sr. Lhama.',question:'¿Cómo prefieres hablar conmigo?',chat:'Chat en vivo',voice:'Llamada de voz',tap:'Chat o llamada',pause:'Pausar animación',play:'Reproducir animación'}})[lang];
   const root=el('div','oct-llama-widget');root.id='oct-llama-widget';
   const launcher=button('','oct-llama-launcher');launcher.setAttribute('aria-label',copy.open);launcher.setAttribute('aria-expanded','false');launcher.setAttribute('aria-controls','oct-llama-panel');
   const launchCopy=el('span','oct-llama-launch-copy');launchCopy.append(el('strong','','Sr. Lhama'),el('small','',copy.welcome));
@@ -244,8 +245,8 @@
   const header=el('header','oct-llama-head'),avatar=mascot('oct-llama-avatar'),title=el('div','oct-llama-titles');title.append(el('strong','','Sr. Lhama'),el('small','',copy.sub));
   const close=button('','oct-llama-close');close.setAttribute('aria-label',copy.close);close.append(icon('close'));header.append(avatar,title,close);
   const home=el('div','oct-llama-screen oct-llama-home'),hero=el('div','oct-llama-hero'),heroText=el('div','oct-llama-hero-text');
-  heroText.append(el('span','oct-llama-kicker','ORLANDO CUSTOM TEES'),el('h2','',copy.greeting),el('p','',copy.intro));
-  const start=button(copy.start,'oct-llama-primary');start.append(icon('arrow'));heroText.append(start);hero.append(heroText,mascot('oct-llama-hero-mascot'));
+  heroText.append(el('span','oct-llama-kicker','ORLANDO CUSTOM TEES'),el('h2','',choiceCopy.greeting),el('p','',choiceCopy.question));
+  const channelChoices=el('div','oct-llama-channel-choices');const start=button('','oct-llama-primary');start.append(icon('messages'),el('span','',choiceCopy.chat));channelChoices.append(start);heroText.append(channelChoices);hero.append(heroText,mascot('oct-llama-hero-mascot'));
   home.append(hero,el('h3','oct-llama-section-title',copy.choose));
   const cardList=el('div','oct-llama-card-list');home.append(cardList);
   const chat=el('div','oct-llama-screen oct-llama-conversation');chat.hidden=true;
@@ -284,7 +285,7 @@
   const callControls=el('div','oct-live-controls');callControls.hidden=true;const muteBtn=button(callCopy.mute,'oct-live-mute'),endBtn=button('☎ '+callCopy.end,'oct-live-end');callControls.append(muteBtn,endBtn);
   const callRoutes=el('div','oct-live-routes'),humanCall=button(callCopy.human,'oct-live-route'),quoteCall=el('a','oct-live-route',callCopy.quote);quoteCall.href=linkFor('quote');callRoutes.append(humanCall,quoteCall);
   callPanel.append(callHero,callStatus,wave,callTime,disclaimer,callBegin,callControls,callRoutes);
-  const callOpen=button('☎ '+callCopy.title,'oct-llama-call-entry');heroText.append(callOpen);callOpen.onclick=()=>showScreen('call');
+  const callOpen=button('','oct-llama-call-entry');callOpen.append(el('span','oct-llama-phone-symbol','☎'),el('span','',choiceCopy.voice));channelChoices.append(callOpen);callOpen.onclick=()=>showScreen('call');
   const callToolbar=button('☎ '+callCopy.title,'oct-llama-tool');toolbar.append(callToolbar);callToolbar.onclick=()=>showScreen('call');
   const liveUrl=url.replace('oct-llama-chat','oct-llama-live');
   let live=null;
@@ -454,8 +455,30 @@
     if(activeScreen==='chat'&&document.activeElement===input)transcript.scrollTop=transcript.scrollHeight;
    }else{unlockPage();panel.removeAttribute('aria-modal');root.classList.remove('oct-llama-expanded','oct-llama-keyboard');}
   }
-  function closeChat(){callStop();input.blur();panel.hidden=true;launcher.hidden=false;launcher.setAttribute('aria-expanded','false');root.classList.remove('oct-llama-expanded','oct-llama-keyboard','oct-llama-visible');panel.removeAttribute('aria-modal');unlockPage();(returnFocus||launcher).focus({preventScroll:true});}
-  launcher.onclick=()=>{prepareAudio();returnFocus=launcher;panel.hidden=false;launcher.hidden=true;root.classList.add('oct-llama-visible');launcher.setAttribute('aria-expanded','true');showScreen('home');updateViewport();read();close.focus({preventScroll:true});};
+  // Transparent WebP scenes: one entrance per session, then a quiet seated loop.
+  const animBase='/assets/images/sr-lhama-',animPoster=animBase+'seated-v1.webp',animIntro=animBase+'entrance-v1.webp',animIdle=animBase+'idle-v1.webp';
+  const animImg=el('img','oct-llama-animated-mascot');animImg.alt='';animImg.decoding='async';animImg.width=512;animImg.height=288;animImg.setAttribute('aria-hidden','true');launcher.append(animImg);
+  const animLabel=el('span','oct-llama-animated-label');animLabel.append(el('strong','','Sr. Lhama'),el('small','',choiceCopy.tap));launcher.append(animLabel);
+  const animToggle=button('Ⅱ','oct-llama-animation-toggle');animToggle.hidden=true;animToggle.setAttribute('aria-label',choiceCopy.pause);animToggle.title=choiceCopy.pause;root.insertBefore(animToggle,panel);
+  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let animMode='',animTimer=null,animPaused=false,animLoaded=false,animSeen=false,animEnabled=true;
+  try{animSeen=sessionStorage.getItem('oct-llama-entrance-v1')==='1';animPaused=sessionStorage.getItem('oct-llama-animation-paused')==='1';}catch{}
+  function rememberEntrance(){animSeen=true;try{sessionStorage.setItem('oct-llama-entrance-v1','1')}catch{}}
+  function noMotion(){return reduceMotion.matches||navigator.connection?.saveData===true;}
+  function animControls(){animToggle.hidden=!animLoaded||launcher.hidden||document.hidden||noMotion()||!animEnabled;animToggle.textContent=animPaused?'▶':'Ⅱ';animToggle.setAttribute('aria-pressed',String(animPaused));animToggle.setAttribute('aria-label',animPaused?choiceCopy.play:choiceCopy.pause);animToggle.title=animPaused?choiceCopy.play:choiceCopy.pause;}
+  function setMascot(mode){
+   if(!animEnabled)return;clearTimeout(animTimer);if(mode===animMode&&animImg.getAttribute('src')){animControls();return;}animMode=mode;launcher.classList.toggle('oct-llama-character-intro',mode==='intro');
+   animImg.onload=()=>{if(animMode!==mode)return;animLoaded=true;launcher.classList.add('oct-llama-character-ready');animControls();if(mode==='intro'){rememberEntrance();animTimer=setTimeout(()=>setMascot(launcher.hidden||document.hidden||animPaused||noMotion()?'poster':'idle'),10000);}};
+   animImg.onerror=()=>{if(animMode!==mode)return;if(mode!=='poster'){rememberEntrance();setMascot('poster');}else{animEnabled=false;animLoaded=false;launcher.classList.remove('oct-llama-character-ready','oct-llama-character-intro');animToggle.hidden=true;}};
+   animImg.src=mode==='intro'?animIntro:mode==='idle'?animIdle:animPoster;
+  }
+  function pauseMascot(){if(animMode==='intro')rememberEntrance();setMascot('poster');animControls();}
+  function resumeMascot(){if(launcher.hidden||document.hidden||animPaused||noMotion()){pauseMascot();return;}setMascot(animSeen?'idle':'intro');animControls();}
+  animToggle.onclick=()=>{animPaused=!animPaused;try{sessionStorage.setItem('oct-llama-animation-paused',animPaused?'1':'0')}catch{};if(animPaused)pauseMascot();else resumeMascot();animControls();};
+  reduceMotion.addEventListener?.('change',()=>resumeMascot());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseMascot();else resumeMascot();});
+  if(typeof requestIdleCallback==='function')requestIdleCallback(()=>resumeMascot(),{timeout:1400});else setTimeout(resumeMascot,750);
+  function closeChat(){callStop();input.blur();panel.hidden=true;launcher.hidden=false;resumeMascot();launcher.setAttribute('aria-expanded','false');root.classList.remove('oct-llama-expanded','oct-llama-keyboard','oct-llama-visible');panel.removeAttribute('aria-modal');unlockPage();(returnFocus||launcher).focus({preventScroll:true});}
+  launcher.onclick=()=>{prepareAudio();returnFocus=launcher;panel.hidden=false;launcher.hidden=true;pauseMascot();root.classList.add('oct-llama-visible');launcher.setAttribute('aria-expanded','true');showScreen('home');updateViewport();read();close.focus({preventScroll:true});};
   close.onclick=closeChat;panel.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const target=new URL(a.href,location.href);if(target.pathname===location.pathname&&target.search===location.search&&target.hash){closeChat();}});panel.addEventListener('keydown',e=>{if(e.key==='Escape')closeChat();if(e.key==='Tab'&&mobile.matches){const f=[...panel.querySelectorAll('a[href],button,textarea')].filter(x=>!x.disabled&&!x.closest('[hidden]')&&x.getClientRects().length);if(f.length&&e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus();}else if(f.length&&!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus();}}});
   refresh.onclick=read;
   endChat.onclick=()=>{if(profile.name&&!busy)showSurvey();};
