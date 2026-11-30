@@ -1556,5 +1556,7 @@
   "Chat history": "Historial del chat",
   "View your verified chat conversations and attachments.": "Consulta tus conversaciones y archivos vinculados al correo verificado.",
   "Loading chat history...": "Cargando historial del chat...",
-  "Enter the same email address you used for an estimate or chat conversation.": "Introduce el mismo correo que usaste para un presupuesto o conversación por chat."
+  "Enter the same email address you used for an estimate or chat conversation.": "Introduce el mismo correo que usaste para un presupuesto o conversación por chat.",
+  "Enter the same email address you used for an estimate or chat conversation. We'll send you a verification code and secure sign-in link. No password is required.": "Introduce el mismo correo que usaste para un presupuesto o una conversación por chat. Te enviaremos un código de verificación y un enlace de acceso seguro. No necesitas contraseña.",
+  "Send Sign-In Code or Link": "Enviar código o enlace de acceso"
 }
