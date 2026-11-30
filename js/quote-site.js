@@ -249,7 +249,7 @@
   home.append(hero,el('h3','oct-llama-section-title',copy.choose));
   const cardList=el('div','oct-llama-card-list');home.append(cardList);
   const chat=el('div','oct-llama-screen oct-llama-conversation');chat.hidden=true;
-  const toolbar=el('div','oct-llama-toolbar'),badge=el('span','oct-llama-badge',copy.guide),refresh=button('↻ '+copy.refresh,'oct-llama-tool'),restart=button(copy.newChat,'oct-llama-tool'),endChat=button(life?.end||'End chat','oct-llama-tool');const soundTool=button('♫','oct-llama-tool oct-llama-sound');soundTool.setAttribute('aria-label',filesCopy.sound);soundTool.title=filesCopy.sound;toolbar.append(badge,soundTool,refresh,endChat,restart);
+  const toolbar=el('div','oct-llama-toolbar'),badge=el('span','oct-llama-badge',copy.guide),refresh=button('↻ '+copy.refresh,'oct-llama-tool'),restart=button(copy.newChat,'oct-llama-tool'),endChat=button(life?.end||'End chat','oct-llama-tool');const soundTool=button(lang==='pt'?'♫ Testar som':lang==='es'?'♫ Probar sonido':'♫ Test sound','oct-llama-tool oct-llama-sound');soundTool.setAttribute('aria-label',filesCopy.sound);soundTool.title=filesCopy.sound;toolbar.append(badge,soundTool,refresh,endChat,restart);
   const transcript=el('div','oct-llama-transcript');transcript.setAttribute('role','log');transcript.setAttribute('aria-live','polite');
   const status=el('p','oct-llama-status');status.setAttribute('role','status');
   const form=el('form','oct-llama-form'),input=el('textarea','oct-llama-input');input.placeholder=copy.input;input.maxLength=1000;input.rows=1;input.setAttribute('aria-label',copy.input);input.autocomplete='off';
@@ -284,11 +284,58 @@
   showMessages([]);
   async function api(body,token=getSession()){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+anon},body:JSON.stringify({...body,session:token}),signal:AbortSignal.timeout(25000)});if(!r.ok){const e=new Error('Chat error');e.status=r.status;throw e;}return await r.json();}
   function updateUnread(){unreadMark.hidden=!unread;unreadMark.textContent=String(Math.min(99,unread));launcher.setAttribute('aria-label',unread?copy.open+' · '+filesCopy.notification:copy.open);}
-  async function prepareAudio(){
-   try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;if(!audioContext)audioContext=new Audio();if(audioContext.state==='suspended')await audioContext.resume();if(!audioBuffer){if(!audioLoad)audioLoad=fetch('/assets/audio/oct-chat-icq.mp3',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()}).then(b=>audioContext.decodeAudioData(b)).then(b=>audioBuffer=b).finally(()=>audioLoad=null);await audioLoad;}if(soundPending){soundPending=false;playIcq();}return audioContext.state==='running';}catch{return false;}
+  const soundUrl='/assets/audio/oct-chat-icq.mp3';
+  const silentUrl='data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+  const audioCopy={en:{test:'♫ Test sound',enable:'🔇 Enable sound',ready:'Chat sound enabled; tap to test.',blocked:'Tap to enable the chat sound. Check your device volume.'},pt:{test:'♫ Testar som',enable:'🔇 Ativar som',ready:'Som do chat ativado; toque para testar.',blocked:'Toque para ativar o som do chat. Confira o volume do aparelho.'},es:{test:'♫ Probar sonido',enable:'🔇 Activar sonido',ready:'Sonido del chat activo; toca para probarlo.',blocked:'Toca para activar el sonido del chat. Revisa el volumen del dispositivo.'}}[lang];
+  let mediaAudio=null,mediaReady=false,mediaPriming=false,mediaEpoch=0,soundPlaying=false;
+  const shortWait=(p,ms=1200)=>Promise.race([Promise.resolve(p),new Promise((_,reject)=>setTimeout(()=>reject(Error('audio timeout')),ms))]);
+  function soundState(ready){soundTool.textContent=ready?audioCopy.test:audioCopy.enable;soundTool.title=ready?audioCopy.ready:audioCopy.blocked;soundTool.setAttribute('aria-label',soundTool.title);soundTool.classList.toggle('blocked',!ready);}
+  function getMedia(){if(!mediaAudio&&typeof window.Audio==='function'){mediaAudio=new window.Audio();mediaAudio.preload='auto';mediaAudio.setAttribute?.('playsinline','');mediaAudio.setAttribute?.('webkit-playsinline','');mediaAudio.volume=.85;}return mediaAudio;}
+  function context(){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return null;if(!audioContext||audioContext.state==='closed'){audioContext=new Audio();audioBuffer=null;audioLoad=null;}return audioContext;}
+  function loadBuffer(ctx){if(audioBuffer)return Promise.resolve(audioBuffer);if(!audioLoad)audioLoad=fetch(soundUrl,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(b=>audioBuffer=b).finally(()=>audioLoad=null);return audioLoad;}
+  function primeContext(){
+   try{const ctx=context();if(!ctx)return;
+    if(ctx.state!=='running')ctx.resume().catch(()=>{});
+    // iOS requires the actual start() call during a trusted gesture, even for silence.
+    if(typeof ctx.createBuffer==='function'){const b=ctx.createBuffer(1,1,Math.max(8000,ctx.sampleRate||44100)),src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(0);}
+    loadBuffer(ctx).then(()=>{if(ctx.state==='running'){soundState(true);if(soundPending)playIcq();}}).catch(()=>{});
+   }catch{}
   }
-  function playIcq(){if(!audioContext||audioContext.state!=='running'||!audioBuffer){soundPending=true;return;}try{const source=audioContext.createBufferSource(),gain=audioContext.createGain();source.buffer=audioBuffer;gain.gain.value=.7;source.connect(gain);gain.connect(audioContext.destination);source.start();}catch{soundPending=true;}}
-  soundTool.onclick=()=>prepareAudio();
+  function primeMedia(){
+   const a=getMedia();if(!a||mediaReady||mediaPriming)return;
+   mediaPriming=true;const epoch=++mediaEpoch;
+   try{a.src=silentUrl;a.muted=false;const attempt=a.play();
+    shortWait(attempt,2000).then(()=>{if(epoch!==mediaEpoch)return;a.pause();a.src=soundUrl;a.load();mediaReady=true;soundState(true);if(soundPending)playIcq();}).catch(()=>{}).finally(()=>{if(epoch===mediaEpoch)mediaPriming=false;});
+   }catch{mediaPriming=false;}
+  }
+  // Call these synchronous entry points from the actual click gesture, not after awaiting a network request.
+  function prepareAudio(){primeContext();primeMedia();}
+  async function playWebAudio(){
+   const ctx=context();if(!ctx)return false;
+   try{if(ctx.state!=='running')await shortWait(ctx.resume(),800);if(ctx.state!=='running')return false;
+    const buf=await shortWait(loadBuffer(ctx),2500);if(ctx.state!=='running')return false;
+    const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buf;gain.gain.value=.9;source.connect(gain);gain.connect(ctx.destination);source.start(0);return true;
+   }catch{return false;}
+  }
+  function startMedia(){
+   const a=getMedia();if(!a)return Promise.resolve(false);
+   try{
+    // Retain the same element Safari has already authorized; explicit tests invalidate silent priming.
+    mediaEpoch++;mediaPriming=false;a.pause();if(!a.src.endsWith(soundUrl)){a.src=soundUrl;a.load();}a.muted=false;try{a.currentTime=0}catch{}
+    const p=a.play();return shortWait(p,1800).then(()=>{mediaReady=true;return true;}).catch(()=>{a.pause();return false;});
+   }catch{return Promise.resolve(false);}
+  }
+  async function playIcq(test=false){
+   if(soundPlaying&&!test){soundPending=true;return;}
+   soundPlaying=true;soundPending=false;
+   let played=false;try{
+    if(test||mediaReady||(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!mediaPriming))played=await startMedia();
+    if(!played)played=await playWebAudio();
+    if(!played&&!mediaPriming)played=await startMedia();
+   }catch{}
+   soundPlaying=false;if(!played){soundPending=true;soundState(false);}else soundState(true);
+  }
+  soundTool.onclick=()=>{primeContext();playIcq(true);};
   function observeStaff(messages,token){
    const latest=Math.max(0,...messages.filter(x=>x.role==='staff').map(x=>Number(x.id)||0));
    if(staffSession!==token){staffSession=token;lastStaff=null;try{const stored=localStorage.getItem('oct-llama-staff-'+token);if(stored!==null)lastStaff=Number(stored)||0}catch{}}
@@ -371,8 +418,8 @@
   refresh.onclick=read;
   endChat.onclick=()=>{if(profile.name&&!busy)showSurvey();};
   restart.onclick=()=>{if(busy||lifeBusy)return;if(profile.name&&!profile.surveyCompleted){showSurvey();return;}if(confirm(copy.newConfirm))resetConversation();};
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)read(true);});
-  document.addEventListener('pointerdown',()=>{if(session&&(!audioContext||audioContext.state!=='running'))prepareAudio();},{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session){if(audioContext&&audioContext.state!=='running')audioContext.resume().then(()=>{if(soundPending)playIcq()}).catch(()=>{});read(true);}});
+  document.addEventListener('click',e=>{if(!panel.hidden&&e.target!==soundTool&&(!audioContext||audioContext.state!=='running'||!mediaReady||soundPending))prepareAudio();},true);
   timer=setInterval(tickRead,2000);if(session)read(true);
   mobile.addEventListener?.('change',updateViewport);window.addEventListener('resize',updateViewport);vv?.addEventListener('resize',updateViewport);vv?.addEventListener('scroll',updateViewport);input.addEventListener('focus',updateViewport);input.addEventListener('blur',updateViewport);
  }
