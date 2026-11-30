@@ -479,3 +479,19 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+/* Google Customer Reviews / Store Widget - OCT */
+(function () {
+  'use strict';
+  if (document.getElementById('merchantWidgetScript')) return;
+  const script = document.createElement('script');
+  script.id = 'merchantWidgetScript';
+  script.src = 'https://www.gstatic.com/shopping/merchant/merchantwidget.js';
+  script.async = true;
+  script.addEventListener('load', function () {
+    if (window.merchantwidget && typeof window.merchantwidget.start === 'function') {
+      window.merchantwidget.start({ merchant_id: 5564464777, position: 'LEFT_BOTTOM', region: 'US' });
+    }
+  }, { once: true });
+  document.head.appendChild(script);
+})();
