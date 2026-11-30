@@ -282,33 +282,88 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
 
 @media (max-width:700px) { body:has(.oct-app-nav) .oct-cookie-notice { bottom: calc(87px + env(safe-area-inset-bottom, 0px)); } }
 
-/* Sr. Lhama chat — compact assistant, responsive above mobile app navigation. */
-.oct-llama-widget{position:fixed;right:22px;bottom:24px;z-index:950;--llama-navy:#102749;--llama-pink:#ef008b;--llama-blue:#00a9d7;font-family:inherit;color:var(--llama-navy);line-height:1.45}
+/* Sr. Lhama chat — original OCT support center, full screen on small devices. */
+.oct-llama-widget{position:fixed;right:22px;bottom:24px;z-index:950;--llama-navy:#102749;--llama-pink:#ef008b;--llama-blue:#00a9d7;--llama-vh:100dvh;--llama-vw:100vw;font-family:inherit;color:var(--llama-navy);line-height:1.45;box-sizing:border-box;max-width:100%}
+.oct-llama-widget *,.oct-llama-widget *::before,.oct-llama-widget *::after{box-sizing:border-box}
 .oct-llama-widget [hidden]{display:none!important}
-.oct-llama-widget button{font:inherit;cursor:pointer}
-.oct-llama-launcher{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:40px;border:1px solid #d4e9f4;background:white;color:var(--llama-navy);box-shadow:0 6px 25px #10274926;font-weight:800!important}
-.oct-llama-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:27% 12%;border:2px solid #00a9d7;background:#eaf7fc;flex:none}
-.oct-llama-launch-bubble{display:grid;place-content:center;width:25px;height:25px;border-radius:50%;background:var(--llama-pink);color:white}
-.oct-llama-panel{width:min(370px,calc(100vw - 30px));height:min(620px,calc(100dvh - 120px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #cce3f2;border-radius:22px;background:#fff;box-shadow:0 12px 50px #09234a33}
-.oct-llama-head{display:flex;align-items:center;gap:10px;padding:12px 15px;background:#102749;color:#fff}
-.oct-llama-head .oct-llama-avatar{width:45px;height:45px;border-color:#fff}
-.oct-llama-titles{flex:1;display:grid}.oct-llama-titles strong{font-size:18px;font-weight:800}.oct-llama-titles small{font-size:11px;color:#d9eaf4}
-.oct-llama-close{background:transparent;border:none;color:#fff;font-size:30px!important;line-height:1;padding:4px 8px}
-.oct-llama-toolbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid #e0edf4;background:#f5fbfd;font-size:10px}
-.oct-llama-badge{color:#087b9f;font-weight:800;margin-right:auto}.oct-llama-tool{border:none;background:transparent;color:#466783;font-size:10px!important;text-decoration:underline;padding:4px}
-.oct-llama-transcript{flex:1;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:15px;background:#f6fafd;overscroll-behavior:contain}
-.oct-llama-message{max-width:94%;padding:10px 12px;border-radius:14px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
-.oct-llama-other{align-self:flex-start;border:1px solid #dce9f0;background:white;border-bottom-left-radius:4px}
+.oct-llama-widget button{font:inherit;cursor:pointer;min-width:0}
+.oct-llama-widget svg{width:22px;height:22px;display:block;flex:none}
+.oct-llama-widget a{color:inherit}
+.oct-llama-launcher{position:relative;display:flex;align-items:center;gap:10px;min-height:60px;max-width:280px;padding:10px 10px 10px 80px;border-radius:20px;border:1px solid #cde4f0;background:white;color:var(--llama-navy);box-shadow:0 7px 30px #10274929;text-align:left}
+.oct-llama-launch-mascot{position:absolute;bottom:0;left:-3px;width:86px;height:86px;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 3px 3px #10274914);pointer-events:none}
+.oct-llama-launch-copy{min-width:0;display:grid;gap:2px;max-width:140px}
+.oct-llama-launch-copy strong{font-size:14px;font-weight:800;line-height:1.15}.oct-llama-launch-copy small{font-size:11px;line-height:1.25;color:#527189}
+.oct-llama-launch-bubble{display:grid;place-content:center;width:42px;height:42px;border-radius:15px;background:var(--llama-pink);color:white;flex:none;box-shadow:0 3px 10px #ef008b22}
+.oct-llama-panel{display:flex;flex-direction:column;overflow:hidden;position:relative;width:min(402px,calc(100vw - 30px));height:min(680px,calc(100dvh - 44px));min-width:0;min-height:0;border:1px solid #d6e5ef;border-radius:24px;background:#f4f8fc;box-shadow:0 16px 52px #09234a38}
+.oct-llama-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#102749;color:#fff;min-width:0;flex:none}
+.oct-llama-avatar{width:48px;height:48px;border-radius:14px;object-fit:contain;object-position:center bottom;background:#e6faff;flex:none;padding:1px}
+.oct-llama-titles{min-width:0;flex:1;display:grid;gap:1px}.oct-llama-titles strong{font-size:19px;font-weight:800;line-height:1.15}.oct-llama-titles small{font-size:11px;color:#cde7f5;line-height:1.25;overflow-wrap:anywhere}
+.oct-llama-close{display:grid;place-content:center;background:#ffffff16;border:1px solid #ffffff33;border-radius:12px;color:#fff;width:40px;height:40px;padding:0;flex:none}
+.oct-llama-close svg{width:20px;height:20px}
+.oct-llama-screen{width:100%;min-width:0;flex:1;min-height:0}
+.oct-llama-home,.oct-llama-help{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.oct-llama-hero{position:relative;display:flex;align-items:center;min-height:190px;isolation:isolate;overflow:hidden;border-radius:19px;background:linear-gradient(125deg,#e1f8ff 0%,#e8f1ff 62%,#ffe9f6 100%);border:1px solid #d0eaf5;padding:18px 14px}
+.oct-llama-hero-text{position:relative;z-index:1;width:64%;min-width:0}
+.oct-llama-kicker{display:block;font-size:9px;letter-spacing:1.05px;font-weight:800;color:#087b9f}
+.oct-llama-hero h2{font-size:24px!important;line-height:1.08!important;margin:7px 0 6px!important;font-weight:850!important;letter-spacing:-.65px;color:#102749}
+.oct-llama-hero p{font-size:12px;margin:0 0 15px;color:#46647e;line-height:1.35;max-width:190px}
+.oct-llama-primary{display:inline-flex;align-items:center;justify-content:space-between;gap:7px;max-width:100%;border:none;border-radius:11px;background:#ef008b;color:white;font-size:13px!important;font-weight:750!important;text-align:left;padding:10px 11px;min-height:42px;box-shadow:0 3px 9px #e600871f}
+.oct-llama-primary svg{width:16px;height:16px}
+.oct-llama-hero-mascot{position:absolute;z-index:0;right:-5px;bottom:0;height:178px;width:178px;max-width:49%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 8px 8px #10274913)}
+.oct-llama-section-title{font-size:15px!important;font-weight:800!important;color:#102749;margin:15px 4px 9px!important}
+.oct-llama-card-list{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.oct-llama-card{width:100%;min-width:0;display:flex;align-items:center;text-align:left;gap:11px;padding:10px 11px;border:1px solid #dfebf1;border-radius:13px;background:white;color:#102749!important;text-decoration:none!important;box-shadow:0 2px 4px #10274908;min-height:60px}
+.oct-llama-card:first-child{border-color:#a7deef}
+.oct-llama-card:hover{border-color:#00a9d7;background:#faffff}
+.oct-llama-card-icon{width:38px;height:38px;border-radius:11px;display:grid;place-content:center;flex:none;color:#0089ae;background:#eaf8fc}
+.oct-llama-card-icon.design{background:#f0eaff;color:#7c4acc}.oct-llama-card-icon.portal{background:#e9eff9;color:#31558b}.oct-llama-card-icon.rush{background:#fff4dc;color:#ba6e04}.oct-llama-card-icon.shipping{background:#e9f8f0;color:#13885c}.oct-llama-card-icon.human{background:#ffedf7;color:#c90070}
+.oct-llama-card-text{flex:1;min-width:0;display:grid;gap:2px}.oct-llama-card-text strong{font-size:14px;font-weight:780;line-height:1.2;overflow-wrap:anywhere}.oct-llama-card-text small{font-size:11px;color:#647d90;line-height:1.25;overflow-wrap:anywhere}
+.oct-llama-card-arrow{color:#89a6bb;flex:none}.oct-llama-card-arrow svg{width:16px;height:16px}
+.oct-llama-help h2{font-size:21px!important;line-height:1.2;margin:3px 0 5px!important}.oct-llama-help-intro{font-size:13px;color:#627c92;margin:0 0 15px}
+.oct-llama-safety{margin-top:15px;padding:12px;border:1px solid #d9e8f2;border-radius:13px;background:white;font-size:12px;color:#566d82}.oct-llama-safety strong{color:#102749}.oct-llama-safety p{margin:6px 0}.oct-llama-safety a{color:#087a9c;text-decoration:underline}
+.oct-llama-nav{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:none;min-width:0;border-top:1px solid #d9e6ee;background:#fff;padding:4px 6px}
+.oct-llama-nav-btn{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;border:0;background:white;color:#637c92;padding:7px 4px 5px;min-height:47px;font-size:11px!important;font-weight:700!important;border-top:3px solid transparent;line-height:1.2}
+.oct-llama-nav-btn svg{width:20px;height:20px}
+.oct-llama-nav-btn[aria-current="page"]{color:#de007f;border-top-color:#ef008b;background:#fff7fc}
+.oct-llama-conversation{display:flex;flex-direction:column;overflow:hidden;background:#f5f9fc}
+.oct-llama-toolbar{display:flex;align-items:center;gap:5px;min-width:0;padding:6px 11px;border-bottom:1px solid #dce8f1;background:#fff;flex:none;flex-wrap:wrap}
+.oct-llama-badge{font-size:10px;color:#087b9f;font-weight:800;margin-right:auto}.oct-llama-tool{border:none;background:transparent;color:#466783;font-size:10px!important;line-height:1.25;text-decoration:underline;padding:6px 4px;white-space:normal}
+.oct-llama-transcript{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:11px;padding:14px;background:#f5f9fc;overscroll-behavior:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.oct-llama-message{max-width:90%;min-width:0;flex:none;padding:12px 13px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+.oct-llama-other{align-self:flex-start;border:1px solid #dce9f0;background:white;border-bottom-left-radius:4px;color:#102749}
 .oct-llama-user{align-self:flex-end;background:#102749;color:white;border-bottom-right-radius:4px}
 .oct-llama-staff{display:block;color:#0085ad;font-weight:800;margin-bottom:4px}
-.oct-llama-action{display:block;color:#007ba3;text-decoration:none!important;font-weight:800;font-size:12px;border-top:1px solid #dce9f0;margin-top:8px;padding-top:8px}
-.oct-llama-chips{padding:8px 10px;display:flex;gap:5px;flex-wrap:wrap;flex:none;border-top:1px solid #e0edf4}
-.oct-llama-chip{white-space:nowrap;border-radius:14px;border:1px solid #c6e3ef;background:#fff;color:#087a9c;font-size:11px!important;font-weight:700!important;padding:6px 10px}
-.oct-llama-status{font-size:11px;color:#48647d;margin:0;padding:0 12px}.oct-llama-status:not(:empty){padding:4px 12px}
-.oct-llama-form{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
-.oct-llama-input{flex:1;min-width:0;resize:none;border:1px solid #c9dce8;border-radius:12px;padding:9px 10px;font:inherit;font-size:13px}
-.oct-llama-send{width:42px;height:42px;border:none;border-radius:13px;background:var(--llama-pink);color:white;font-size:20px!important}
-.oct-llama-send:disabled,.oct-llama-chip:disabled{opacity:.55;cursor:wait}
-.oct-llama-privacy{font-size:10px;line-height:1.25;margin:0;padding:2px 12px 12px;color:#587189}.oct-llama-privacy a{color:#087a9c;text-decoration:underline}
+.oct-llama-action{display:block;color:#007ba3!important;text-decoration:none!important;font-weight:800;font-size:13px;border-top:1px solid #dce9f0;margin-top:8px;padding-top:8px;overflow-wrap:anywhere}
+.oct-llama-status{font-size:11px;color:#48647d;margin:0;padding:0 12px;flex:none}.oct-llama-status:not(:empty){padding:4px 12px}
+.oct-llama-form{display:flex;align-items:flex-end;gap:8px;padding:10px 11px 5px;flex:none;min-width:0;background:#fff;border-top:1px solid #e0edf4}
+.oct-llama-input{display:block;flex:1;width:0;min-width:0;max-width:100%;resize:none;min-height:48px;max-height:96px;border:1px solid #c9dce8;border-radius:14px;padding:13px 12px;font:inherit;font-size:16px!important;line-height:1.3;background:white;color:#102749;box-shadow:none}
+.oct-llama-send{display:grid;place-content:center;width:48px;height:48px;border:none;border-radius:14px;background:#ef008b;color:white;flex:none;box-shadow:0 3px 10px #ee008b19}
+.oct-llama-send:disabled,.oct-llama-busy .oct-llama-card[type="button"]{opacity:.55;cursor:wait}
+.oct-llama-privacy{font-size:10px;line-height:1.3;margin:0;padding:4px 12px 9px;color:#5a7187;background:#fff;flex:none;overflow-wrap:anywhere}
+.oct-llama-privacy a{color:#087a9c;text-decoration:underline}
 .oct-llama-widget button:focus-visible,.oct-llama-widget a:focus-visible,.oct-llama-input:focus-visible{outline:2px solid #00a9d7;outline-offset:2px}
-@media(max-width:700px){.oct-llama-widget{right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px))}.oct-llama-launcher{padding:4px;gap:0}.oct-llama-launch-text,.oct-llama-launch-bubble{display:none}.oct-llama-panel{height:min(590px,calc(100dvh - 114px));width:min(390px,calc(100vw - 24px))}}
+@media(max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1000px){
+ .oct-llama-widget{right:12px;bottom:calc(83px + env(safe-area-inset-bottom,0px))}
+ .oct-llama-launcher{width:66px;height:62px;min-height:0;max-width:none;padding:0;border:1px solid #d8f0f8;border-radius:21px;background:#e6f8fe;box-shadow:0 5px 18px #10274926}
+ .oct-llama-launch-mascot{width:73px;height:73px;left:-4px;bottom:6px;z-index:1}
+ .oct-llama-launch-copy{display:none}
+ .oct-llama-launch-bubble{position:absolute;bottom:-5px;right:-5px;width:31px;height:31px;border-radius:50%;border:2px solid white;z-index:2}
+ .oct-llama-launch-bubble svg{width:16px;height:16px}
+ html.oct-llama-modal-open{overflow:hidden!important;overscroll-behavior:none}
+ body.oct-llama-modal-open{position:fixed!important;top:var(--oct-llama-scroll-y,0px)!important;left:var(--oct-llama-scroll-x,0px)!important;right:0!important;width:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
+ body.oct-llama-modal-open .oct-app-nav{visibility:hidden!important;pointer-events:none!important}
+ .oct-llama-widget.oct-llama-expanded{left:var(--llama-left,0px);top:var(--llama-top,0px);right:auto;bottom:auto;width:var(--llama-vw,100vw);height:var(--llama-vh,100dvh);max-width:none;z-index:99999;overflow:hidden;background:#f5f9fc}
+ .oct-llama-expanded .oct-llama-panel{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none}
+ .oct-llama-expanded .oct-llama-head{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:9px;padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}
+ .oct-llama-expanded .oct-llama-home,.oct-llama-expanded .oct-llama-help{padding:13px max(13px,env(safe-area-inset-right)) 13px max(13px,env(safe-area-inset-left))}
+ .oct-llama-expanded .oct-llama-nav{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ .oct-llama-expanded .oct-llama-message{font-size:14px}
+ .oct-llama-expanded .oct-llama-input{font-size:16px!important}
+ .oct-llama-expanded .oct-llama-form{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+ .oct-llama-expanded.oct-llama-keyboard .oct-llama-nav,.oct-llama-expanded.oct-llama-keyboard .oct-llama-privacy{display:none}
+ .oct-llama-expanded.oct-llama-keyboard .oct-llama-head{padding-top:6px;padding-bottom:6px}
+ .oct-llama-expanded.oct-llama-keyboard .oct-llama-avatar{width:38px;height:38px}
+ .oct-llama-expanded.oct-llama-keyboard .oct-llama-form{padding-bottom:8px}
+}
+@media(max-width:360px){.oct-llama-hero{padding:12px;min-height:168px}.oct-llama-hero h2{font-size:21px!important}.oct-llama-hero-mascot{height:150px;width:150px}.oct-llama-card-text strong{font-size:13px}.oct-llama-card-text small{font-size:10px}.oct-llama-toolbar{gap:2px}}
+@media(max-width:700px) and (max-height:430px),(hover:none) and (pointer:coarse) and (max-width:1000px) and (max-height:430px){.oct-llama-expanded .oct-llama-nav,.oct-llama-expanded .oct-llama-privacy{display:none}.oct-llama-expanded .oct-llama-head{padding-top:5px;padding-bottom:5px}.oct-llama-expanded .oct-llama-avatar{width:36px;height:36px}.oct-llama-expanded .oct-llama-tool{padding:3px}.oct-llama-expanded .oct-llama-form{padding-bottom:5px}}

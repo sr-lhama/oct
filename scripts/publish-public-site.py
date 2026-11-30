@@ -14,7 +14,7 @@ BUILD = Path(sys.argv[1])
 STATIC = (
     'assets/fonts/Outfit-OFL.txt', 'assets/fonts/outfit-latin.woff2', 'assets/fonts/outfit-latin-ext.woff2',
     'assets/images/logo-card.webp', 'assets/images/logo-header-animated.webp',
-    'assets/images/orlando-custom-tees-share.jpg', 'css/site.css',
+    'assets/images/orlando-custom-tees-share.jpg', 'assets/images/sr-lhama-chat.webp', 'css/site.css',
     'js/site.js', 'js/language.js', 'js/locale-es.json', 'js/locale-pt.json',
     'js/garment-catalog.js', 'js/gildan-64000.js', 'js/product-banner.js',
 )
