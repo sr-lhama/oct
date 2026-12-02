@@ -271,9 +271,9 @@
   function linkFor(action,product){const paths={quote:'quote.html',catalog:'apparel.html',portal:'customer.html',contact:'contact.html',design:'quote.html'};if(!paths[action])return null;let href=(action==='portal'?'/':base)+paths[action];if(action==='portal'&&lang!=='en')href+='?lang='+lang;if(product&&(action==='quote'||action==='design'))href+='?product='+encodeURIComponent(product);if(action==='design')href+='#quote-garment-preview';return href;}
   // Gemini Live: anonymous, native audio-to-audio, no typed transcript or browser TTS.
   const callCopy=({
-   en:{title:'Call Sr. Lhama',desc:'Talk naturally, just like a phone call.',start:'Start voice call',end:'End call',mute:'Mute mic',unmute:'Unmute mic',connect:'Connecting…',listen:'Listening',speak:'Sr. Lhama is speaking',ended:'Call ended',unavailable:'Voice call unavailable right now. Our text chat is ready to help.',permission:'Allow microphone access to make a call.',human:'Talk to our team',quote:'Get a quote',consent:'I am 18 or older, currently in the US, and agree to use voice only for general questions. I will not share names, contact information, addresses, order details or other personal information.',notice:'Google Gemini processes live audio on its free tier and may use it to improve its products, including human review. OCT does not store call audio or transcripts, only an anonymous call record. For personal or order details, use our chat or quote form.',next:'Choose how to continue below.',limit:'Calls are limited to 3 minutes.'},
-   pt:{title:'Ligar para o Sr. Lhama',desc:'Converse naturalmente, como em uma ligação.',start:'Iniciar ligação',end:'Desligar',mute:'Silenciar microfone',unmute:'Ativar microfone',connect:'Conectando…',listen:'Ouvindo',speak:'Sr. Lhama está falando',ended:'Ligação encerrada',unavailable:'Ligação indisponível no momento. Nosso chat está pronto para ajudar.',permission:'Permita o acesso ao microfone para fazer a ligação.',human:'Falar com nossa equipe',quote:'Solicitar orçamento',consent:'Tenho 18 anos ou mais, estou nos EUA e concordo em usar a voz somente para perguntas gerais. Não informarei nomes, contatos, endereços, detalhes de pedidos ou outros dados pessoais.',notice:'O Google Gemini processa o áudio ao vivo no plano gratuito e pode utilizá-lo para melhorar seus produtos, inclusive com revisão humana. A OCT não guarda áudio nem transcrição, apenas um registro anônimo da ligação. Para dados pessoais ou pedidos, use o chat ou formulário de orçamento.',next:'Escolha abaixo como continuar.',limit:'Ligações limitadas a 3 minutos.'},
-   es:{title:'Llamar a Sr. Lhama',desc:'Conversa naturalmente, como en una llamada.',start:'Iniciar llamada',end:'Colgar',mute:'Silenciar micrófono',unmute:'Activar micrófono',connect:'Conectando…',listen:'Escuchando',speak:'Sr. Lhama está hablando',ended:'Llamada finalizada',unavailable:'Llamada no disponible ahora. Nuestro chat está listo para ayudarte.',permission:'Permite el acceso al micrófono para llamar.',human:'Hablar con nuestro equipo',quote:'Solicitar cotización',consent:'Tengo 18 años o más, estoy en EE. UU. y acepto usar la voz solo para preguntas generales. No compartiré nombres, contactos, direcciones, datos de pedidos ni otros datos personales.',notice:'Google Gemini procesa el audio en vivo en su plan gratuito y puede usarlo para mejorar sus productos, incluso con revisión humana. OCT no guarda audio ni transcripciones, solo un registro anónimo. Para datos personales o pedidos, usa el chat o el formulario de cotización.',next:'Elige cómo continuar abajo.',limit:'Llamadas limitadas a 3 minutos.'}
+   en:{title:'Call Sr. Lhama',desc:'Talk naturally, just like a phone call.',start:'Start voice call',micPending:'Waiting for microphone permission…',activateAudio:'Enable audio and continue',audioBlocked:'Tap below to enable audio and continue the call.',end:'End call',mute:'Mute mic',unmute:'Unmute mic',connect:'Connecting…',listen:'Listening',speak:'Sr. Lhama is speaking',ended:'Call ended',unavailable:'Voice call unavailable right now. Our text chat is ready to help.',permission:'Allow microphone access to make a call.',human:'Talk to our team',quote:'Get a quote',consent:'I am 18 or older, currently in the US, and agree to use voice only for general questions. I will not share names, contact information, addresses, order details or other personal information.',notice:'Google Gemini processes live audio on its free tier and may use it to improve its products, including human review. OCT does not store call audio or transcripts, only an anonymous call record. For personal or order details, use our chat or quote form.',next:'Choose how to continue below.',limit:'Calls are limited to 3 minutes.'},
+   pt:{title:'Ligar para o Sr. Lhama',desc:'Converse naturalmente, como em uma ligação.',start:'Iniciar ligação',micPending:'Aguardando a permissão do microfone…',activateAudio:'Ativar áudio e continuar',audioBlocked:'Toque abaixo para ativar o áudio e continuar a ligação.',end:'Desligar',mute:'Silenciar microfone',unmute:'Ativar microfone',connect:'Conectando…',listen:'Ouvindo',speak:'Sr. Lhama está falando',ended:'Ligação encerrada',unavailable:'Ligação indisponível no momento. Nosso chat está pronto para ajudar.',permission:'Permita o acesso ao microfone para fazer a ligação.',human:'Falar com nossa equipe',quote:'Solicitar orçamento',consent:'Tenho 18 anos ou mais, estou nos EUA e concordo em usar a voz somente para perguntas gerais. Não informarei nomes, contatos, endereços, detalhes de pedidos ou outros dados pessoais.',notice:'O Google Gemini processa o áudio ao vivo no plano gratuito e pode utilizá-lo para melhorar seus produtos, inclusive com revisão humana. A OCT não guarda áudio nem transcrição, apenas um registro anônimo da ligação. Para dados pessoais ou pedidos, use o chat ou formulário de orçamento.',next:'Escolha abaixo como continuar.',limit:'Ligações limitadas a 3 minutos.'},
+   es:{title:'Llamar a Sr. Lhama',desc:'Conversa naturalmente, como en una llamada.',start:'Iniciar llamada',micPending:'Esperando el permiso del micrófono…',activateAudio:'Activar audio y continuar',audioBlocked:'Toca abajo para activar el audio y continuar la llamada.',end:'Colgar',mute:'Silenciar micrófono',unmute:'Activar micrófono',connect:'Conectando…',listen:'Escuchando',speak:'Sr. Lhama está hablando',ended:'Llamada finalizada',unavailable:'Llamada no disponible ahora. Nuestro chat está listo para ayudarte.',permission:'Permite el acceso al micrófono para llamar.',human:'Hablar con nuestro equipo',quote:'Solicitar cotización',consent:'Tengo 18 años o más, estoy en EE. UU. y acepto usar la voz solo para preguntas generales. No compartiré nombres, contactos, direcciones, datos de pedidos ni otros datos personales.',notice:'Google Gemini procesa el audio en vivo en su plan gratuito y puede usarlo para mejorar sus productos, incluso con revisión humana. OCT no guarda audio ni transcripciones, solo un registro anónimo. Para datos personales o pedidos, usa el chat o el formulario de cotización.',next:'Elige cómo continuar abajo.',limit:'Llamadas limitadas a 3 minutos.'}
   })[lang]||{};
   const callPanel=el('div','oct-llama-screen oct-llama-call');callPanel.hidden=true;screens.call=callPanel;panel.insertBefore(callPanel,nav);
   const callHero=el('div','oct-live-hero');callHero.append(mascot('oct-live-avatar'),el('h2','',callCopy.title),el('p','',callCopy.desc));
@@ -289,10 +289,18 @@
   const callToolbar=button('☎ '+callCopy.title,'oct-llama-tool');toolbar.append(callToolbar);callToolbar.onclick=()=>showScreen('call');
   const liveUrl=url.replace('oct-llama-chat','oct-llama-live');
   let live=null;
-  function liveApi(body,keepalive=false){return fetch(liveUrl,{method:'POST',headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+anon},body:JSON.stringify(body),keepalive,...(!keepalive?{signal:AbortSignal.timeout(25000)}:{})}).then(async r=>{if(!r.ok){throw Error('live unavailable');}return r.json()});}
+  async function liveApi(body,keepalive=false){
+   const controller=keepalive?null:new AbortController();
+   const timeout=controller?setTimeout(()=>controller.abort(),25000):null;
+   try{
+    const response=await fetch(liveUrl,{method:'POST',headers:{'Content-Type':'application/json',apikey:anon,Authorization:'Bearer '+anon},body:JSON.stringify(body),keepalive,signal:controller?.signal});
+    if(!response.ok)throw Error('live unavailable');
+    return await response.json();
+   }finally{clearTimeout(timeout);}
+  }
   function stopPlayback(s){for(const src of s.sources){try{src.stop()}catch{}}s.sources.clear();s.next=0;}
   function finishLog(s,route){if(s.call&&!s.logged){s.logged=true;liveApi({type:'finish',call:s.call,duration:s.connectedAt?Math.round((Date.now()-s.connectedAt)/1000):0,route},true).catch(()=>{});}}
-  function callStop(route='ended',message=callCopy.ended){const s=live;if(!s)return;live=null;s.closed=true;clearTimeout(s.deadline);clearInterval(s.interval);try{s.ws?.close()}catch{};try{s.processor?.disconnect();s.mic?.disconnect();s.silent?.disconnect()}catch{};s.stream?.getTracks().forEach(t=>t.stop());stopPlayback(s);if(s.ctx?.state!=='closed')s.ctx?.close().catch(()=>{});finishLog(s,route);wave.hidden=true;callControls.hidden=true;callTime.hidden=true;disclaimer.hidden=false;callBegin.hidden=false;agree.checked=false;callBegin.disabled=true;callStatus.textContent=message;callPanel.classList.remove('oct-live-active');humanCall.classList.toggle('recommended',route==='human');quoteCall.classList.toggle('recommended',route==='quote');}
+  function callStop(route='ended',message=callCopy.ended){const s=live;if(!s)return;live=null;clearTimeout(s.deadline);clearInterval(s.interval);try{s.ws?.close()}catch{};try{s.processor?.disconnect();s.mic?.disconnect();s.silent?.disconnect()}catch{};s.stream?.getTracks().forEach(t=>t.stop());stopPlayback(s);if(s.ctx?.state!=='closed')s.ctx?.close().catch(()=>{});finishLog(s,route);wave.hidden=true;callControls.hidden=true;callTime.hidden=true;disclaimer.hidden=false;callBegin.hidden=false;callBegin.textContent='☎ '+callCopy.start;agree.checked=false;callBegin.disabled=true;callStatus.textContent=message;callPanel.classList.remove('oct-live-active');humanCall.classList.toggle('recommended',route==='human');quoteCall.classList.toggle('recommended',route==='quote');}
   function sendLive(s,data){if(live===s&&s.ws?.readyState===WebSocket.OPEN)s.ws.send(JSON.stringify(data));}
   function audioBase64(samples,sourceRate){const n=Math.floor(samples.length*16000/sourceRate);const out=new Uint8Array(n*2),v=new DataView(out.buffer);for(let i=0;i<n;i++){const pos=i*sourceRate/16000,idx=Math.floor(pos),frac=pos-idx;const x=Math.max(-1,Math.min(1,samples[idx]*(1-frac)+(samples[Math.min(idx+1,samples.length-1)]||0)*frac));v.setInt16(i*2,x<0?x*32768:x*32767,true);}let b='';for(let i=0;i<out.length;i++)b+=String.fromCharCode(out[i]);return btoa(b);}
   function playLive(s,inline){if(live!==s||!inline?.data||!String(inline.mimeType||'').startsWith('audio/pcm'))return;const bytes=Uint8Array.from(atob(inline.data),c=>c.charCodeAt(0));if(bytes.length<4)return;const rate=Number(/rate=(\d+)/.exec(inline.mimeType)?.[1]||24000);const buffer=s.ctx.createBuffer(1,Math.floor(bytes.length/2),rate),a=buffer.getChannelData(0),v=new DataView(bytes.buffer);for(let i=0;i<a.length;i++)a[i]=v.getInt16(i*2,true)/32768;const src=s.ctx.createBufferSource();src.buffer=buffer;src.connect(s.ctx.destination);s.sources.add(src);const startAt=Math.max(s.ctx.currentTime+.035,s.next);s.next=startAt+buffer.duration;src.onended=()=>{s.sources.delete(src);if(live===s&&!s.sources.size)callStatus.textContent=callCopy.listen;};src.start(startAt);callStatus.textContent=callCopy.speak;}
@@ -301,16 +309,91 @@
    if(m.toolCall?.functionCalls?.length){const call=m.toolCall.functionCalls.find(x=>x.name==='route_customer');if(call&&!s.route){s.route=call.args?.destination==='human'?'human':'quote';s.muted=true;s.stream?.getAudioTracks().forEach(t=>t.enabled=false);sendLive(s,{toolResponse:{functionResponses:[{id:call.id,name:call.name,response:{shown:true}}]}});humanCall.classList.toggle('recommended',s.route==='human');quoteCall.classList.toggle('recommended',s.route==='quote');setTimeout(()=>{if(live===s)callStop(s.route,callCopy.next)},12000);return;}}
    if(content?.turnComplete&&s.route){const wait=Math.max(0,(s.next-s.ctx.currentTime)*1000)+250;setTimeout(()=>{if(live===s)callStop(s.route,callCopy.next)},wait);}if(m.goAway)callStop('ended',callCopy.ended);
   }
-  async function beginLive(){if(live||!agree.checked)return;const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio||!navigator.mediaDevices?.getUserMedia){callStatus.textContent=callCopy.permission;return;}
-   const ctx=new Audio();const s={ctx,sources:new Set(),next:0,ready:false,closed:false,muted:false};live=s;callStatus.textContent=callCopy.connect;disclaimer.hidden=true;callBegin.hidden=true;callControls.hidden=false;muteBtn.disabled=true;muteBtn.textContent=callCopy.mute;humanCall.classList.remove('recommended');quoteCall.classList.remove('recommended');s.deadline=setTimeout(()=>{if(live===s&&!s.ready)callStop('unavailable',callCopy.unavailable);},35000);
-   try{await ctx.resume();s.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});if(live!==s){s.stream.getTracks().forEach(t=>t.stop());return;}const token=await liveApi({type:'start',consent:true,adult:true,us:true,language:lang});s.call=token.call;if(live!==s){finishLog(s,'ended');return;}
-    const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.'+token.version+'.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(token.token));s.ws=ws;ws.onopen=()=>sendLive(s,{setup:token.setup});let queue=Promise.resolve();ws.onmessage=e=>{queue=queue.then(async()=>{const data=typeof e.data==='string'?e.data:await e.data.text();onLiveMessage(s,JSON.parse(data));}).catch(()=>{if(live===s)callStop('unavailable',callCopy.unavailable);});};ws.onerror=()=>{if(live===s)callStop('unavailable',callCopy.unavailable);};ws.onclose=()=>{if(live===s)callStop('unavailable',callCopy.unavailable);};
-    s.mic=ctx.createMediaStreamSource(s.stream);s.processor=ctx.createScriptProcessor(2048,1,1);s.silent=ctx.createGain();s.silent.gain.value=0;s.mic.connect(s.processor);s.processor.connect(s.silent);s.silent.connect(ctx.destination);s.processor.onaudioprocess=e=>{if(live!==s||!s.ready||s.muted||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>524288)return;sendLive(s,{realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:audioBase64(e.inputBuffer.getChannelData(0),ctx.sampleRate)}}});};muteBtn.disabled=false;
+  function resumeLiveAudio(ctx){
+   return ctx.state==='running'?Promise.resolve():ctx.resume().catch(()=>{});
+  }
+  async function connectLive(s){
+   if(live!==s||s.phase!=='audio'||s.checkingAudio||document.hidden)return;
+   s.checkingAudio=true;
+   callBegin.hidden=true;
+   callStatus.textContent=callCopy.connect;
+   try{
+    if(s.ctx.state!=='running')await shortWait(resumeLiveAudio(s.ctx),1800).catch(()=>{});
+    if(live!==s||document.hidden)return;
+    if(s.ctx.state!=='running'){
+     callBegin.textContent=callCopy.activateAudio;
+     callBegin.hidden=false;
+     callBegin.disabled=false;
+     callStatus.textContent=callCopy.audioBlocked;
+     return;
+    }
+    s.phase='connecting';
+    s.deadline=setTimeout(()=>{if(live===s&&!s.ready)callStop('unavailable',callCopy.unavailable);},35000);
+    const token=await liveApi({type:'start',consent:true,adult:true,us:true,language:lang});
+    s.call=token.call;
+    if(live!==s){finishLog(s,'ended');return;}
+    const ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.'+token.version+'.GenerativeService.BidiGenerateContentConstrained?access_token='+encodeURIComponent(token.token));
+    s.ws=ws;
+    ws.onopen=()=>sendLive(s,{setup:token.setup});
+    let queue=Promise.resolve();
+    ws.onmessage=e=>{queue=queue.then(async()=>{const data=typeof e.data==='string'?e.data:await e.data.text();onLiveMessage(s,JSON.parse(data));}).catch(()=>{if(live===s)callStop('unavailable',callCopy.unavailable);});};
+    ws.onerror=ws.onclose=()=>{if(live===s)callStop('unavailable',callCopy.unavailable);};
+    const {ctx}=s;
+    s.mic=ctx.createMediaStreamSource(s.stream);
+    s.processor=ctx.createScriptProcessor(2048,1,1);
+    s.silent=ctx.createGain();
+    s.silent.gain.value=0;
+    s.mic.connect(s.processor);
+    s.processor.connect(s.silent);
+    s.silent.connect(ctx.destination);
+    s.processor.onaudioprocess=e=>{
+     if(live!==s||!s.ready||s.muted||ws.readyState!==WebSocket.OPEN||ws.bufferedAmount>524288)return;
+     sendLive(s,{realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:audioBase64(e.inputBuffer.getChannelData(0),ctx.sampleRate)}}});
+    };
+    muteBtn.disabled=false;
+   }catch{if(live===s)callStop('unavailable',callCopy.unavailable);}
+   finally{s.checkingAudio=false;}
+  }
+  async function beginLive(){
+   if(live){
+    if(live.phase==='audio')connectLive(live);
+    return;
+   }
+   if(!agree.checked)return;
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio||!navigator.mediaDevices?.getUserMedia){callStatus.textContent=callCopy.permission;return;}
+   let ctx;
+   try{ctx=new Audio();}catch{callStatus.textContent=callCopy.unavailable;return;}
+   const s={ctx,sources:new Set(),next:0,ready:false,muted:false,phase:'permission',checkingAudio:false};
+   live=s;
+   callStatus.textContent=callCopy.micPending;
+   disclaimer.hidden=true;
+   callBegin.hidden=true;
+   callControls.hidden=false;
+   muteBtn.disabled=true;
+   muteBtn.textContent=callCopy.mute;
+   muteBtn.setAttribute('aria-pressed','false');
+   humanCall.classList.remove('recommended');
+   quoteCall.classList.remove('recommended');
+   try{
+    // Start audio unlock and capture in the same button gesture. A native prompt can outlast that gesture.
+    resumeLiveAudio(ctx);
+    s.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    if(live!==s){s.stream.getTracks().forEach(track=>track.stop());return;}
+    s.phase='audio';
+    await connectLive(s);
    }catch(e){if(live===s)callStop('unavailable',e?.name==='NotAllowedError'?callCopy.permission:callCopy.unavailable);}
   }
   callBegin.onclick=beginLive;endBtn.onclick=()=>callStop();muteBtn.onclick=()=>{const s=live;if(!s||s.route)return;s.muted=!s.muted;s.stream?.getAudioTracks().forEach(t=>t.enabled=!s.muted);if(s.muted)sendLive(s,{realtimeInput:{audioStreamEnd:true}});muteBtn.textContent=s.muted?callCopy.unmute:callCopy.mute;muteBtn.setAttribute('aria-pressed',String(s.muted));};
   humanCall.onclick=()=>{callStop('human');showScreen('chat');queueSend(copy.prompts.human);};quoteCall.addEventListener('click',()=>callStop('quote'));
-  window.addEventListener('pagehide',()=>callStop());document.addEventListener('visibilitychange',()=>{if(document.hidden)callStop();});
+  window.addEventListener('pagehide',()=>callStop());
+  document.addEventListener('visibilitychange',()=>{
+   if(!live)return;
+   // Some mobile permission dialogs hide the tab. Stop connected calls when the visitor leaves.
+   if(document.hidden){
+    if(live.phase==='connecting')callStop();
+   }else if(live.phase==='audio')connectLive(live);
+  });
   function showScreen(view){if(view!=='call')callStop();activeScreen=view;if(view==='chat'){unread=0;updateUnread();}for(const [k,e] of Object.entries(screens)){e.hidden=k!==view;navButtons[k]?.setAttribute('aria-current',k===view?'page':'false');}if(view!=='chat'){input.blur();}else{requestAnimationFrame(()=>{transcript.scrollTop=transcript.scrollHeight;});}if(view==='chat'){if(!profile.name)showIdentity();read();}updateViewport();}
   function card([kind,name,description]){const href=['quote','design','portal'].includes(kind)?linkFor(kind):null;const c=href?el('a','oct-llama-card'):button('','oct-llama-card');if(href)c.href=href;else c.onclick=()=>{showScreen('chat');queueSend(copy.prompts[kind]);};const badge=el('span','oct-llama-card-icon '+kind);badge.append(icon(kind));const text=el('span','oct-llama-card-text');text.append(el('strong','',name),el('small','',description));const arrow=el('span','oct-llama-card-arrow');arrow.append(icon('arrow'));c.append(badge,text,arrow);return c;}
   for(const data of copy.cards){cardList.append(card(data));if(['portal','rush','shipping','human'].includes(data[0]))helpCards.append(card(data));}
