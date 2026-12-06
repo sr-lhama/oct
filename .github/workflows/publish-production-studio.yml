@@ -1,0 +1,84 @@
+name: Publish standalone DTF production studio
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'producao/**'
+      - '.github/workflows/publish-production-studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: oct-interserver-production-studio
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish only the standalone studio over FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python - <<'PY'
+          import ftplib
+          import os
+          import ssl
+          from pathlib import Path
+
+          folder = "producao"
+          files = ("engine.js", "studio.js", "studio.css", "favicon.svg", "index.html")
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
+              ftp.connect(os.environ["FTP_SERVER"], 21)
+              ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+              ftp.prot_p()
+              for anchor in ("index.html", "quote.html", "css/site.css"):
+                  ftp.size(anchor)
+              try:
+                  ftp.cwd(folder)
+              except ftplib.error_perm as error:
+                  if not str(error).startswith("550"):
+                      raise
+                  ftp.mkd(folder)
+                  ftp.cwd(folder)
+              staged = [(name, name + ".upload-" + os.environ["GITHUB_RUN_ID"]) for name in files]
+              for name, temp in staged:
+                  with (Path(folder) / name).open("rb") as source:
+                      ftp.storbinary("STOR " + temp, source)
+              for name, temp in staged:
+                  ftp.rename(temp, name)
+                  print(f"Published /{folder}/{name}")
+          PY
+
+      - name: Verify the production URL and its isolated assets
+        run: |
+          python - <<'PY'
+          import os
+          import time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          root = "https://orlandocustomtees.com/producao"
+          revision = os.environ["GITHUB_SHA"]
+          assets = {"": "index.html", "/engine.js": "engine.js", "/studio.js": "studio.js",
+                    "/studio.css": "studio.css", "/favicon.svg": "favicon.svg"}
+          for path, filename in assets.items():
+              expected = (Path("producao") / filename).read_bytes()
+              for attempt in range(4):
+                  try:
+                      request = Request(f"{root}{path}?revision={revision}", headers={"Cache-Control": "no-cache"})
+                      with urlopen(request, timeout=12) as response:
+                          if response.read() != expected:
+                              raise ValueError(f"Unexpected response bytes for {filename}")
+                      print(f"Verified {root}{path}")
+                      break
+                  except (OSError, ValueError):
+                      if attempt == 3:
+                          raise
+                      time.sleep(6)
+          PY
