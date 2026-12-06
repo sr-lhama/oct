@@ -64,55 +64,6 @@ jobs:
                   ftp.rename(temporary, path.as_posix())
                   print(f"Published /{path.as_posix()}")
           PY
-      - name: Unpublish the generated uniform catalog and its assets
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          python3 - <<'PY'
-          import ftplib
-          import hashlib
-          import os
-          import posixpath
-          import ssl
-
-          retired = {
-              "uniform-packages.html": "2f0197a23fa379613e7973d9e5509a29c937ced07ea5d741afc904037e4d1244",
-              "packages/essential-crew.html": "59529df8e87f95f879c4abc00b21ab5ef5bbf3a0967b7233e8a2fc6297ddefcc",
-              "packages/professional-polo.html": "c59204d6f87125d7f01258b971a7a75cef9da813b4974c6bc3698c6d20f1b4d6",
-              "packages/performance-crew.html": "c7a383b8b7826246dc46bc662777e408976e2a2f3ade899ce91cadcc6b289cc6",
-              "packages/winter-crew.html": "1fc56a5c5e8279d9cf608081ced31edf287adb17d4cdeafc330674929e111bc3",
-              "packages/business-combo.html": "d5c0115f224aade403acca0179f55edd1377f3c0e9e9895098dd9370ccad8926",
-              "packages/uniform-packages.css": "c136e9fe4a02bb9bf97b4cb2de256119aeaf1add21c7b70ff2e837f01b9128a9",
-          }
-          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
-              ftp.connect(os.environ["FTP_SERVER"], 21)
-              ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
-              ftp.prot_p()
-              for anchor in ("index.html", "quote.html", "css/site.css"):
-                  ftp.size(anchor)
-              directory = {}
-              root_names = {posixpath.basename(path.rstrip("/")) for path in ftp.nlst()}
-              directory["."] = root_names
-              directory["packages"] = (
-                  {posixpath.basename(path.rstrip("/")) for path in ftp.nlst("packages")}
-                  if "packages" in root_names else set()
-              )
-              known = []
-              for path, expected in retired.items():
-                  folder, name = posixpath.split(path)
-                  if name not in directory[folder or "."]:
-                      continue
-                  digest = hashlib.sha256()
-                  ftp.retrbinary("RETR " + path, digest.update)
-                  if digest.hexdigest() != expected:
-                      raise ValueError(f"Server file differs from the generated catalog: {path}")
-                  known.append(path)
-              for path in known:
-                  ftp.delete(path)
-                  print(f"Unpublished /{path}")
-          PY
       - name: Verify the published pages and artwork
         run: |
           python3 - <<'PY'
