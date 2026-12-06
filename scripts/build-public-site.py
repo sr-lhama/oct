@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from lxml import etree, html
 
 from dtf_pages import BLOG, GUIDES, SERVICE, format_page
+import winter_campaign
 from shutil import copy2
 
 ORIGIN = 'https://orlandocustomtees.com'
@@ -195,7 +196,8 @@ def base_product(page, slug, catalog, specs):
 
 
 def build(output, revision):
-    pages = {path.name for path in ROOT.glob('*.html')} | set(GUIDES)
+    pages = {path.name for path in ROOT.glob('*.html')} | set(GUIDES) | {winter_campaign.PAGE}
+    home = parse(ROOT / 'index.html')
     localized = pages - PRIVATE | {'products/' + slug + '.html' for slug in PRODUCTS}
     routes = pages | localized
     catalog = {record['model']: record for record in json.loads(
@@ -213,7 +215,11 @@ def build(output, revision):
         slug = Path(filename).stem if filename.startswith('products/') else None
         for lang in (LOCALES if filename in localized else ['en']):
             source = 'product.html' if slug else SERVICE if filename in GUIDES else filename
-            page = parse(ROOT / source)
+            campaign = filename == winter_campaign.PAGE
+            page = parse(ROOT / ('campaign-pages' if campaign else '') / source)
+            if campaign:
+                winter_campaign.prepare_page(page, home, revision, lang)
+            winter_campaign.add_footer_link(page)
             head = page.find('head')
             if slug:
                 base_product(page, slug, catalog, specs)
@@ -264,6 +270,9 @@ def build(output, revision):
             description = meta_content(head, 'description') if head.find('meta[@name="description"]') is not None else title
             social_image = '/assets/schools/school-spirit.webp' if filename == 'school-shirts-orlando.html' else SOCIAL_IMAGE
             social_width, social_height = ('830', '465') if filename == 'school-shirts-orlando.html' else ('1200', '630')
+            if campaign:
+                social_image = '/winter-specials-assets/winter-hero-poster-v1.webp'
+                social_width, social_height = '1280', '720'
             if filename in BLOG:
                 social_image = '/assets/blog/' + BLOG[filename]['slug'] + '.webp'
                 social_width, social_height = '766', '340'
@@ -355,6 +364,7 @@ def build(output, revision):
         raise RuntimeError('No home stylesheets found')
     (output/'css').mkdir(exist_ok=True)
     (output/'css/home-bundle.css').write_text('\n'.join((ROOT/path).read_text() for path in homepage_styles))
+    winter_campaign.copy_assets(ROOT, output)
     (output/'sitemap.xml').write_bytes(etree.tostring(sitemap, xml_declaration=True, encoding='UTF-8', pretty_print=True))
     (output/'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n')
 
