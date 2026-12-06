@@ -1,4 +1,4 @@
-import { countySurtax, floridaStateRate, taxYear } from "./florida-tax-rates.ts";
+import { countySurtaxByYear, floridaStateRate } from "./florida-tax-rates.ts";
 
 const settingsTable = "oct_website_checkout_settings";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -11,7 +11,7 @@ const limits = { shipping_street:180,shipping_unit:100,shipping_city:90,shipping
 type Settings = { paypal_enabled: boolean; pickup_county: string; zelle_name: string | null; zelle_recipient: string | null };
 type ShippingDetails = Record<(typeof names)[number],string>;
 type QuoteInput = { delivery: "local"|"shipping"; shipping: ShippingDetails };
-type Tax = { rate:number; county:string };
+type Tax = { rate:number; county:string; year:number };
 type Pricing = ReturnType<typeof finalizedPricing>;
 
 const read = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0,max) : "";
@@ -66,10 +66,11 @@ async function destinationCounty(address:ShippingDetails): Promise<string|null> 
 }
 
 export async function checkoutTax(settings:Settings|null,input:QuoteInput): Promise<Tax|null> {
-  if(!settings||year()!==taxYear)return null;
+  const taxYear=year(), countySurtax=countySurtaxByYear[taxYear];
+  if(!settings||!countySurtax)return null;
   const county=input.delivery==="local"?compactCounty(settings.pickup_county):await destinationCounty(input.shipping);
   if(!county||!Object.hasOwn(countySurtax,county))return null;
-  return {rate:round(floridaStateRate+countySurtax[county]),county};
+  return {rate:round(floridaStateRate+countySurtax[county]),county,year:taxYear};
 }
 
 let cachedPayPal:{ready:boolean;expiresAt:number}|undefined;
@@ -152,7 +153,7 @@ export function finalizedPricing<T extends {apparel_subtotal:number|null;subtota
     throw new CheckoutInputError("CHECKOUT_UNAVAILABLE","The final price could not be confirmed. Please request a quote.");
   }
   const amount=round(base.subtotal*tax.rate/100);
-  return {...base,tax:amount,tax_rate:tax.rate,tax_county:tax.county,tax_year:taxYear,
+  return {...base,tax:amount,tax_rate:tax.rate,tax_county:tax.county,tax_year:tax.year,
     total:round(base.subtotal+amount+base.shipping),estimated:false,source:"website_checkout"};
 }
 

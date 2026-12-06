@@ -1,8 +1,7 @@
 // Florida DOR DR-15DSS (R. 11/25), calendar year 2026, plus the state sales tax.
 // https://floridarevenue.com/forms_library/current/dr15dss_26.pdf
-export const taxYear = 2026;
 export const floridaStateRate = 6;
-export const countySurtax: Record<string, number> = {
+const countySurtax2026: Record<string, number> = {
   "alachua": 1.5,
   "baker": 1,
   "bay": 1,
@@ -70,4 +69,17 @@ export const countySurtax: Record<string, number> = {
   "wakulla": 1.5,
   "walton": 1,
   "washington": 1.5,
+};
+
+// Florida DOR's November 23, 2026 bulletin and TIPs 26A01-13 through 26A01-26.
+// https://floridarevenue.com/taxes/tips/Pages/default.aspx
+export const countySurtaxByYear: Partial<Record<number, Record<string, number>>> = {
+  2026: countySurtax2026,
+  2027: {
+    ...countySurtax2026,
+    broward: 1.25,
+    gadsden: 2,
+    gilchrist: 2,
+    gulf: 1.5,
+  },
 };
