@@ -68,7 +68,7 @@ const OCTProduction=(()=>{
   const dateField=form.elements.need_by,modeField=form.elements.production_mode;
   const dateFormat=new Intl.DateTimeFormat(lang==='pt'?'pt-BR':lang==='es'?'es-US':'en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
   const showDate=s=>s?dateFormat.format(new Date(s+'T12:00:00Z')):'';
-  let rushOn=false,rushChoice='',productionPlan=null,baseEstimate=null,calendarStart='';
+  let rushOn=false,rushChoice='',productionPlan=null,baseEstimate=null,calendarStart='',checkoutTax=null;
   const shippingText={
     en:{label:'USPS Ground Advantage',total:'Estimated total',zip:'Enter your ZIP Code to estimate shipping.',choose:'Choose your garment, color and at least 12 pieces to estimate shipping.',manual:'Shipping will be confirmed by our team for this order.',loading:'Checking USPS shipping rates…',retry:'Retry shipping estimate',unavailable:'Shipping estimate unavailable. Our team will confirm it in your quote.',details:'Estimated postage; final packed weight and dimensions may change. Shipping transit is separate from production.',packages:'package(s)'},
     pt:{label:'Frete USPS Ground Advantage',total:'Total estimado',zip:'Informe seu ZIP Code para calcular o frete.',choose:'Escolha o modelo, a cor e pelo menos 12 peças para calcular o frete.',manual:'Nossa equipe confirmará o frete deste pedido.',loading:'Consultando tarifas da USPS…',retry:'Tentar calcular frete novamente',unavailable:'Não foi possível estimar o frete. Nossa equipe confirmará no orçamento.',details:'Frete estimado; o peso e as dimensões finais podem alterar o valor. Transporte após a produção.',packages:'volume(s)'},
@@ -105,13 +105,19 @@ const OCTProduction=(()=>{
     set('#oct-shipping-amount',quoted?currency.format(shipEstimate.amount):'—');
     const art=form.elements.artwork_option?.value==='create'?25:0;
     const subtotal=baseEstimate?Math.round((baseEstimate.subtotal+(rush?productionPlan.fee:0)+art)*100)/100:0;
-    const tax=Math.round(subtotal*6.5)/100;
+    const tax=checkoutTax===null?null:Math.round(subtotal*checkoutTax)/100;
     box.querySelector('#oct-art-fee-row').hidden=!art;set('#oct-art-fee-label',lang==='pt'?'Criação de arte':lang==='es'?'Diseño personalizado':'Custom artwork');set('#oct-art-fee',currency.format(art));
-    box.querySelector('#oct-tax-row').hidden=!baseEstimate;set('#oct-tax-label',lang==='pt'?'Imposto estimado (6,5%)':lang==='es'?'Impuesto estimado (6,5%)':'Estimated tax (6.5%)');set('#oct-tax-amount',currency.format(tax));
-    const combined=!!baseEstimate&&(!ship||quoted)&&productionPlan?.error!=='INVALID_RUSH_DATE';
+    box.querySelector('#oct-tax-row').hidden=!baseEstimate||tax===null;set('#oct-tax-label',lang==='pt'?'Imposto sobre vendas':lang==='es'?'Impuesto de venta':'Sales tax');set('#oct-tax-amount',tax===null?'—':currency.format(tax));
+    const combined=!!baseEstimate&&tax!==null&&(!ship||quoted)&&productionPlan?.error!=='INVALID_RUSH_DATE';
     box.querySelector('#oct-rush-total-row').hidden=!combined;
     set('#oct-rush-total-label',st.total);
-    if(combined)set('#oct-rush-total',currency.format(subtotal+tax+(quoted?shipEstimate.amount:0)));
+    const shipping=ship?(quoted?shipEstimate.amount:null):0;
+    const total=combined?Math.round((subtotal+tax+shipping)*100)/100:null;
+    if(combined)set('#oct-rush-total',currency.format(total));
+    form.dispatchEvent(new CustomEvent('oct:checkout-pricing',{detail:{
+      apparel:baseEstimate?.subtotal??null,subtotal:baseEstimate?subtotal:null,tax,shipping,total,
+      rushFee:rush?productionPlan.fee:0,production:productionPlan,quantity:currentQty()
+    }}));
   }
   function updateProduction(){
     if(!controls||!dateField||!modeField)return;
@@ -305,5 +311,15 @@ const OCTProduction=(()=>{
   form.addEventListener('submit',()=>updateProduction(),true);
   window.addEventListener('focus',()=>updateProduction());
   button.addEventListener('click',()=>schedule(true));
+  if(document.getElementById('octCheckoutStep')){
+    const notes={en:'Shipping and applicable tax are calculated at checkout.',pt:'Frete e imposto aplicável serão calculados no checkout.',es:'El envío y los impuestos se calculan al finalizar el pedido.'};
+    set('.oct-price-note',notes[lang]||notes.en);
+    form.addEventListener('oct:checkout-tax',event=>{
+      const next=event.detail;
+      checkoutTax=typeof next==='number'&&Number.isFinite(next)&&next>=0&&next<=15?next:null;
+      renderTotals();
+    });
+    form.addEventListener('oct:checkout-reprice',()=>{schedule(true);scheduleShipping(true);});
+  }
   schedule();scheduleShipping();
 })();

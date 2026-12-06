@@ -1,0 +1,37 @@
+name: Publish checkout to InterServer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'quote.html'
+      - 'terms.html'
+      - 'css/quote-checkout.css'
+      - 'js/quote-site.js'
+      - 'js/quote-pricing.js'
+      - 'js/quote-checkout.js'
+      - '.github/workflows/publish-checkout.yml'
+permissions:
+  contents: read
+concurrency:
+  group: interserver-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the English, Portuguese and Spanish checkout pages
+        run: |
+          python3 -m pip install 'lxml==5.4.0'
+          python3 scripts/build-public-site.py /tmp/oct-checkout-build --revision "$GITHUB_SHA"
+      - name: Publish checkout pages and assets
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python3 scripts/publish-public-site.py /tmp/oct-checkout-build --checkout-only
