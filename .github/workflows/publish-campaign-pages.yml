@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'campaign-pages/**'
+      - 'js/site.js'
+      - 'css/site.css'
       - '.github/workflows/publish-campaign-pages.yml'
   workflow_dispatch:
 permissions:
@@ -25,6 +27,7 @@ jobs:
           mkdir -p "$target"
           cp campaign-pages/winter-specials.html "$target/"
           cp -R campaign-pages/winter-specials-assets "$target/"
+          python3 campaign-pages/build-winter-chat.py "$target/winter-specials-assets"
       - name: Publish campaign files over FTPS
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -39,7 +42,15 @@ jobs:
 
           target = Path(os.environ["RUNNER_TEMP"]) / "oct-campaign-pages"
           out = tuple(path.relative_to(target) for path in target.rglob("*") if path.is_file())
-          assert len(out) == 5, "Expected the winter campaign page and four images"
+          expected = {
+              "winter-specials.html",
+              *(f"winter-specials-assets/{name}" for name in (
+                  "winter-intro.webp", "gildan-5000.webp", "gildan-5400.webp", "gildan-18500.webp",
+                  "winter-hero-v1.mp4", "winter-hero-poster-v1.webp", "winter-hero-v1.css", "winter-hero-v1.js",
+                  "winter-chat.js", "winter-chat.css"
+              )),
+          }
+          assert {path.as_posix() for path in out} == expected, "Unexpected winter campaign files"
           paths = sorted(out, key=lambda path: (path.suffix == ".html", len(path.parts) == 1, str(path)))
           with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
               ftp.connect(os.environ["FTP_SERVER"], 21)
