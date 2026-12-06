@@ -1,0 +1,95 @@
+name: Publish OCT campaign and uniform package pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'campaign-pages/**'
+      - '.github/workflows/publish-campaign-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: oct-interserver-campaign-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the campaign files
+        run: |
+          target="$RUNNER_TEMP/oct-campaign-pages"
+          python3 campaign-pages/build-uniform-packages.py "$target"
+          cp campaign-pages/winter-specials.html "$target/"
+          cp -R campaign-pages/winter-specials-assets "$target/"
+          cp campaign-pages/packages/uniform-packages.css "$target/packages/"
+      - name: Publish campaign files over FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import ssl
+          from pathlib import Path
+
+          target = Path(os.environ["RUNNER_TEMP"]) / "oct-campaign-pages"
+          out = tuple(path.relative_to(target) for path in target.rglob("*") if path.is_file())
+          assert len(out) == 12, "Expected 12 campaign files"
+          paths = sorted(out, key=lambda path: (path.suffix == ".html", len(path.parts) == 1, str(path)))
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
+              ftp.connect(os.environ["FTP_SERVER"], 21)
+              ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+              ftp.prot_p()
+              for anchor in ("index.html", "quote.html", "css/site.css"):
+                  ftp.size(anchor)
+              root = ftp.pwd()
+              for folder in ("packages", "winter-specials-assets"):
+                  try:
+                      ftp.cwd(folder)
+                  except ftplib.error_perm as error:
+                      if not str(error).startswith("550"):
+                          raise
+                      ftp.mkd(folder)
+                      ftp.cwd(folder)
+                  ftp.cwd(root)
+              staged = [(path, path.as_posix() + ".upload-" + os.environ["GITHUB_RUN_ID"]) for path in paths]
+              for path, temporary in staged:
+                  with (target / path).open("rb") as source:
+                      ftp.storbinary("STOR " + temporary, source)
+              for path, temporary in staged:
+                  ftp.rename(temporary, path.as_posix())
+                  print(f"Published /{path.as_posix()}")
+          PY
+      - name: Verify the published pages and artwork
+        run: |
+          python3 - <<'PY'
+          import os
+          import time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          staging = Path(os.environ["RUNNER_TEMP"]) / "oct-campaign-pages"
+          origin = "https://orlandocustomtees.com"
+          revision = os.environ["GITHUB_SHA"]
+          for asset in sorted(p for p in staging.rglob("*") if p.is_file()):
+              path = asset.relative_to(staging).as_posix()
+              expected = asset.read_bytes()
+              request = Request(f"{origin}/{path}?revision={revision}", headers={"Cache-Control":"no-cache"})
+              for attempt in range(4):
+                  try:
+                      with urlopen(request, timeout=15) as response:
+                          if response.status != 200 or response.read() != expected:
+                              raise ValueError(f"Unexpected response bytes for /{path}")
+                      print(f"Verified {origin}/{path}")
+                      break
+                  except (OSError, ValueError):
+                      if attempt == 3:
+                          raise
+                      time.sleep(5)
+          PY
