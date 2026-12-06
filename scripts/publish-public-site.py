@@ -17,9 +17,8 @@ STATIC = (
     'assets/images/orlando-custom-tees-share.jpg', 'assets/images/sr-lhama-chat.webp', 'assets/audio/oct-chat-icq.mp3', 'css/site.css',
     'js/site.js', 'js/language.js', 'js/locale-es.json', 'js/locale-pt.json',
     'js/garment-catalog.js', 'js/gildan-64000.js', 'js/product-banner.js',
+    'css/quote-checkout.css', 'js/quote-checkout.js', 'js/quote-site.js', 'js/quote-pricing.js',
 )
-CHECKOUT_STATIC = ('css/quote-checkout.css', 'js/quote-site.js', 'js/quote-pricing.js', 'js/quote-checkout.js')
-CHECKOUT_PAGES = tuple(Path(language) / page for language in ('', 'pt', 'es') for page in ('quote.html', 'terms.html'))
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -42,12 +41,9 @@ def ensure_directory(ftp, directory):
 def publish():
     suffix = '.upload-' + os.environ['GITHUB_RUN_ID']
     origin = 'https://orlandocustomtees.com'
-    checkout_only = sys.argv[2:] == ['--checkout-only']
-    files = {Path(name): SOURCE / name for name in (CHECKOUT_STATIC if checkout_only else STATIC)}
-    if checkout_only:
-        files.update({path: BUILD / path for path in CHECKOUT_PAGES})
-    else:
-        files.update({file.relative_to(BUILD): file for file in BUILD.rglob('*') if file.is_file()})
+    files = {Path(name): SOURCE / name for name in STATIC}
+    files.update({file.relative_to(BUILD): file for file in BUILD.rglob('*') if file.is_file()})
+    config_marker = (SOURCE / 'scripts/public-site.htaccess').read_bytes()
     with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
         ftp.connect(os.environ['FTP_SERVER'], 21)
         ftp.login(os.environ['FTP_USERNAME'], os.environ['FTP_PASSWORD'])
@@ -63,10 +59,7 @@ def publish():
         for target in files:
             ftp.rename(target.as_posix() + suffix, target.as_posix())
         print(f'Published {len(files)} pages and assets')
-        if checkout_only:
-            return
 
-        config_marker = (SOURCE / 'scripts/public-site.htaccess').read_bytes()
         config = io.BytesIO()
         ftp.retrbinary('RETR .htaccess', config.write)
         previous = config.getvalue()
