@@ -1,0 +1,46 @@
+.oct-quote-progress{display:flex;gap:6px;max-width:480px;margin:0 0 22px;padding:5px;border:1px solid #dce8f0;border-radius:14px;background:#f0f6fb}
+.oct-quote-progress button{display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:#465c72;font:inherit;font-size:.88rem;font-weight:700}
+.oct-quote-progress button span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#dce9f3;font-size:.78rem}
+.oct-quote-progress button[aria-current=step]{background:#fff;color:#0a2844;box-shadow:0 2px 8px #12345918}
+.oct-quote-progress button[aria-current=step] span{background:#0a2d4c;color:#fff}
+.oct-quote-progress button:disabled{opacity:.57}
+#octDesignStep,#octCheckoutStep{display:grid;gap:16px;min-width:0}
+#octDesignStep[hidden],#octCheckoutStep[hidden],.oct-payment-receipt[hidden],#octDesignActions[hidden],#octCheckoutActions[hidden],#octPaymentOptions[hidden],#octZelleOption[hidden],#octPreviewConsent[hidden],#octMobileQuote[hidden]{display:none!important}
+#octCheckoutStep{border:0;padding:0;margin:0}
+#octDesignStep .form-heading,#octCheckoutStep .form-heading{margin:0}
+#octDesignStep .form-hint{margin:-6px 0 0;line-height:1.55;max-width:62ch}
+.oct-quote-subheading{font-size:1rem;margin:5px 0 0}
+.oct-quote-step-message:empty,.oct-checkout-note:empty{display:none}
+.oct-quote-step-message{color:#9d173f;font-size:.88rem;margin:0}
+.quote-sidebar .oct-summary summary{cursor:pointer;font-weight:750;color:#183955;margin:3px 0;font-size:.91rem}
+.quote-sidebar #oct-public-pricing{background:#f7fbff;border-color:#d9e7f4;margin-top:13px}
+.quote-sidebar #oct-price-total{color:#0b3760;font-size:1.6rem}
+.oct-step-primary{min-height:48px;width:100%;justify-content:center;gap:8px}
+.oct-step-footnote,.oct-checkout-note{font-size:.8rem;line-height:1.5;margin:8px 0 0;color:#465e74}
+.oct-payment-options{padding:0;margin:4px 0 0;border:0;display:grid;gap:8px}
+.oct-payment-options legend{font-weight:750;font-size:.96rem;margin:0 0 8px}
+.oct-payment-options label{display:flex;align-items:center;gap:10px;margin:0;padding:11px 12px;border:1px solid #d6e5f0;border-radius:10px;background:#f8fbff;cursor:pointer}
+.oct-payment-options label:has(:checked){border-color:#1481af;background:#eef8fd}
+.oct-payment-options input{width:18px;height:18px;accent-color:#0b5894}
+.oct-payment-options small,.oct-payment-options b{display:block;line-height:1.36}
+.oct-payment-options small{font-size:.76rem;color:#3e576a}
+.oct-payment-receipt{max-width:660px;margin:0 auto 25px;padding:clamp(20px,4vw,38px);background:#fff;border:1px solid #d3e4f1;border-radius:22px;box-shadow:0 14px 42px #15345212}
+.oct-payment-receipt h2{margin:0 0 10px;color:#123b61}
+.oct-payment-receipt dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 12px;border-block:1px solid #e0ebf3;padding:14px 0}
+.oct-payment-receipt dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.oct-payment-actions{display:flex;gap:10px;flex-wrap:wrap}
+[data-oct-checkout-layout][hidden]{display:none!important}
+#octMobileQuote{display:none}
+.oct-quote-progress button:focus-visible,.oct-payment-options label:focus-within{outline:2px solid #006492;outline-offset:2px}
+@media(max-width:760px){
+  .oct-quote-progress{margin-bottom:14px;max-width:none}
+  .oct-quote-progress button{font-size:.82rem}
+  #octDesignStep,#octCheckoutStep{gap:13px}
+  #octMobileQuote{display:flex;position:fixed;z-index:22;bottom:calc(70px + env(safe-area-inset-bottom));left:10px;right:10px;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #d3e4f2;border-radius:14px;padding:8px 10px;box-shadow:0 6px 24px #0c325b26}
+  body:has(#oct-cookie-notice:not([hidden])) #octMobileQuote{display:none}
+  #octMobileQuote small,#octMobileQuote strong{display:block;line-height:1.35}
+  #octMobileQuote small{font-size:.69rem;color:#456176}
+  #octMobileQuote .btn{min-height:42px;padding:8px 13px}
+  body.oct-quote-with-mobile-price .oct-llama-widget:not(.oct-llama-expanded){bottom:calc(142px + env(safe-area-inset-bottom))}
+  body.oct-quote-with-mobile-price main{padding-bottom:75px}
+}

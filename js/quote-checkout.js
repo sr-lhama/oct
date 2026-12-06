@@ -1,0 +1,298 @@
+(() => {
+  "use strict";
+  const form = document.getElementById("octQuoteForm");
+  if (!form) return;
+  const byId = id => document.getElementById(id);
+  const lang = (location.pathname.match(/^\/(pt|es)(?:\/|$)/)?.[1] ||
+    new URLSearchParams(location.search).get("lang") || document.documentElement.lang || "en").slice(0, 2);
+  const translations = {
+    en: {
+      design:"Design your T-shirts", checkout:"Contact & delivery", next:"Continue to checkout", nextSmall:"Continue",
+      quote:"Request my quote", pay:"Place order & pay", bank:"Place order with Zelle", option:"Estimated subtotal",
+      select:"Choose a shirt, color, print placement and 12 or more pieces.", fit:"Some sizes need a valid quantity.",
+      artwork:"Add a PNG or JPG for each print side to order online. You can send your project for a quote without it.",
+      project:"Our team will review special instructions, custom artwork and orders outside standard production options.",
+      checking:"Checking your order total…", confirm:"Full payment is required before production. Confirm your preview and total below.",
+      review:"Our team will confirm price, delivery and availability for this project.",
+      address:"Enter a complete delivery address to calculate the tax and total.",
+      awaiting:"Your order is awaiting payment", preparing:"Preparing payment", paid:"Payment confirmed",
+      paypal:"Pay securely with PayPal", receipt:"Order", total:"Total", recipient:"Zelle recipient",
+      send:"Send the exact total through your bank’s Zelle service and include your order number in the memo. We’ll begin processing after we confirm the funds in our account.",
+      unpaid:"Your order is saved. You can return here to continue payment or check its status.",
+      retry:"Your order is saved. Check again in a moment to open its payment link.",
+      done:"We received your payment. You can follow your order in My Account.",
+      fail:"The payment status is temporarily unavailable. Your order remains saved.",
+      changed:"The final price changed. Please check the updated total before continuing.",
+      fileReview:"This artwork needs a review before payment. You can request a quote for the same project.",
+      optionalShipping:"Shipping, applicable tax and rush options are calculated at checkout.",
+    },
+    pt: {
+      design:"Monte suas camisetas", checkout:"Contato e entrega", next:"Avançar para pagamento", nextSmall:"Avançar",
+      quote:"Solicitar orçamento", pay:"Fazer pedido e pagar", bank:"Fazer pedido com Zelle", option:"Subtotal estimado",
+      select:"Escolha o modelo, a cor, a posição da estampa e pelo menos 12 peças.", fit:"Confira as quantidades por tamanho.",
+      artwork:"Adicione uma arte PNG ou JPG para cada lado estampado para comprar on-line. Você também pode pedir um orçamento.",
+      project:"Nossa equipe analisa instruções especiais, criação de arte e projetos fora das opções padrão.",
+      checking:"Calculando o total do seu pedido…", confirm:"O pagamento integral é necessário antes da produção. Confira o preview e o total abaixo.",
+      review:"Nossa equipe vai confirmar preço, entrega e disponibilidade para este projeto.",
+      address:"Informe o endereço completo de entrega para calcular o imposto e o total.",
+      awaiting:"Seu pedido aguarda pagamento", preparing:"Preparando o pagamento", paid:"Pagamento confirmado",
+      paypal:"Pagar com segurança pelo PayPal", receipt:"Pedido", total:"Total", recipient:"Destinatário do Zelle",
+      send:"Envie o valor exato pelo Zelle do seu banco e inclua o número do pedido no memo. Vamos processar o pedido assim que confirmarmos o crédito na conta.",
+      unpaid:"Seu pedido foi salvo. Volte aqui para continuar o pagamento ou consultar o status.",
+      retry:"Seu pedido foi salvo. Consulte novamente em instantes para abrir o link de pagamento.",
+      done:"Recebemos o pagamento. Acompanhe seu pedido em Minha Conta.",
+      fail:"O status do pagamento está temporariamente indisponível. Seu pedido está salvo.",
+      changed:"O valor final mudou. Confira o total atualizado antes de continuar.",
+      fileReview:"Essa arte precisa de uma análise antes do pagamento. Você pode solicitar o orçamento para o mesmo projeto.",
+      optionalShipping:"Frete, imposto aplicável e urgência são calculados no checkout.",
+    },
+    es: {
+      design:"Diseña tus camisetas", checkout:"Contacto y entrega", next:"Continuar al pago", nextSmall:"Continuar",
+      quote:"Pedir presupuesto", pay:"Hacer pedido y pagar", bank:"Hacer pedido con Zelle", option:"Subtotal estimado",
+      select:"Elige modelo, color, ubicación y al menos 12 prendas.", fit:"Revisa las cantidades de cada talla.",
+      artwork:"Adjunta una imagen PNG o JPG para cada lado impreso para comprar en línea. También puedes pedir un presupuesto.",
+      project:"Revisaremos los pedidos especiales, la creación de diseños y las solicitudes fuera de las opciones estándar.",
+      checking:"Calculando el total…", confirm:"Se requiere el pago completo antes de producir. Confirma la vista previa y el total.",
+      review:"Nuestro equipo confirmará el precio, la entrega y la disponibilidad.",
+      address:"Completa la dirección de entrega para calcular el impuesto y el total.",
+      awaiting:"Tu pedido está pendiente de pago", preparing:"Preparando el pago", paid:"Pago confirmado",
+      paypal:"Pagar de forma segura con PayPal", receipt:"Pedido", total:"Total", recipient:"Destinatario de Zelle",
+      send:"Envía el importe exacto con Zelle desde tu banco e incluye el número de pedido en la nota. Procesaremos el pedido al confirmar el depósito.",
+      unpaid:"Tu pedido está guardado. Regresa aquí para pagar o consultar el estado.",
+      retry:"Tu pedido está guardado. Vuelve a consultar en unos segundos para abrir el enlace de pago.",
+      done:"Recibimos tu pago. Sigue el pedido en Mi cuenta.",
+      fail:"El estado del pago no está disponible. Tu pedido sigue guardado.",
+      changed:"El precio final cambió. Revisa el total actualizado antes de seguir.",
+      fileReview:"El diseño necesita revisión antes del pago. Puedes solicitar un presupuesto para este proyecto.",
+      optionalShipping:"El envío, el impuesto y la urgencia se calculan al finalizar.",
+    },
+  };
+  const t=translations[lang]||translations.en;
+  const money = new Intl.NumberFormat(lang === "pt" ? "pt-BR" : lang === "es" ? "es-US" : "en-US",
+    { style:"currency", currency:"USD" });
+  const availableStyles = new Set(["Gildan 64000 Softstyle","Next Level 6210 CVC","Team 365 TT11 Performance","Team 365 TT11L Long Sleeve"]);
+  const design = byId("octDesignStep"), contact = byId("octCheckoutStep"), submit = byId("octQuoteSubmit");
+  const designActions = byId("octDesignActions"), checkoutActions = byId("octCheckoutActions");
+  const mobile = byId("octMobileQuote"), note = byId("octCheckoutNote"), approval = byId("octPreviewConsent");
+  const payment = byId("octPaymentOptions"), zelle = byId("octZelleOption");
+  const receipt = byId("octPaymentReceipt"), receiptText = byId("octPaymentDescription"), retry = byId("octPaymentRetry");
+  const pendingKey = "oct-active-checkout-v1";
+  const names = ["shipping_street","shipping_unit","shipping_city","shipping_state","shipping_zip"];
+  let step = 1, advanced = false, price, taxContext, contextKey, contextTimer, contextRevision = 0, contextAbort, pending;
+  let busy = false, needsFileReview = false;
+  let paymentUnavailable = false;
+  const value = name => form.elements[name]?.value.trim() ?? "";
+  const validAddress = () => names.filter(name=>name!=="shipping_unit").every(name=>value(name)) &&
+    /^\d{5}(?:-\d{4})?$/.test(value("shipping_zip"));
+  const integerPrice = value => typeof value === "number" && Number.isFinite(value);
+  const quantity = () => [...form.elements].filter(el=>!el.disabled&&el.name?.startsWith("size-"))
+    .reduce((sum,el)=>sum+Number(el.value || "0"),0);
+  const printSides = () => ["front","back"].filter(side=>value(side)&&value(side)!=="None");
+  function hasArtwork() {
+    return !needsFileReview && value("artwork_option")==="ready" && printSides().length > 0 &&
+      printSides().every(side=>["image/png","image/jpeg"].includes(form.elements[side+"Artwork"].files[0]?.type));
+  }
+  function standardProject() {
+    return availableStyles.has(value("product")) && quantity()<=100 && value("back")!=="Custom back size" &&
+      value("notes")==="" && value("production_mode")!=="manual";
+  }
+  function eligible() {
+    return !paymentUnavailable && standardProject() && hasArtwork() && taxContext?.enabled === true &&
+      integerPrice(price?.total) && price.quantity===quantity() && !price.production?.error;
+  }
+  async function api(action, fields, signal) {
+    const res = await fetch(form.action,{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields}),signal
+    });
+    if (!res.ok) throw new Error("checkout unavailable");
+    return res.json();
+  }
+  function draw() {
+    const valid = step===2 && eligible(), shipping = value("delivery")==="shipping";
+    const method = value("payment_method");
+    payment.hidden = !valid;
+    zelle.hidden = !taxContext?.zelle;
+    zelle.querySelector("input").disabled = !valid || !taxContext?.zelle;
+    if (method==="zelle" && !taxContext?.zelle) payment.querySelector('[value="paypal"]').checked = true;
+    approval.hidden = !valid;
+    approval.querySelector("input").disabled = !valid;
+    approval.querySelector("input").required = valid;
+    form.elements.phone.required=valid;
+    const calculating=step===2&&standardProject()&&hasArtwork()&&taxContext?.loading;
+    if (!busy) submit.textContent = calculating?t.checking:valid?(value("payment_method")==="zelle"?t.bank:t.pay):t.quote;
+    submit.disabled = step!==2 || busy || calculating;
+    if(step===2) {
+      note.textContent = valid?t.confirm:needsFileReview?t.fileReview:!standardProject()?t.project:!hasArtwork()?t.artwork:
+        shipping&&!validAddress()?t.address:taxContext?.loading||taxContext?.enabled?t.checking:t.review;
+    }
+    mobile.hidden = step!==1 || !integerPrice(price?.apparel);
+    document.body.classList.toggle("oct-quote-with-mobile-price",!mobile.hidden);
+    if(!mobile.hidden) byId("octMobilePrice").textContent=money.format(price.apparel);
+  }
+  function estimateTax() {
+    if(step!==2)return;
+    const shipping=value("delivery")==="shipping";
+    const address=shipping?Object.fromEntries(names.map(name=>[name,value(name)])):{};
+    const key=JSON.stringify([shipping,address]);
+    if(key===contextKey)return;
+    contextKey=key;
+    clearTimeout(contextTimer);
+    contextAbort?.abort();
+    const rev=++contextRevision;
+    taxContext=null;
+    form.dispatchEvent(new CustomEvent("oct:checkout-tax",{detail:null}));
+    if(shipping&&!validAddress()){draw();return;}
+    taxContext={loading:true};
+    draw();
+    contextTimer=setTimeout(async()=>{
+      const signal=new AbortController();
+      contextAbort=signal;
+      const timeout=setTimeout(()=>signal.abort(),14000);
+      try {
+        const context=await api("checkout-context",{delivery:shipping?"shipping":"local",...address},signal.signal);
+        if(rev!==contextRevision)return;
+        taxContext=context;
+        form.dispatchEvent(new CustomEvent("oct:checkout-tax",{detail:context.taxRate}));
+      } catch {
+        if(rev===contextRevision){taxContext=null;contextKey=undefined;draw();}
+      } finally { clearTimeout(timeout); }
+    },shipping?650:0);
+  }
+  function setStep(next, focus = true) {
+    step=next;
+    design.hidden=next!==1;
+    contact.hidden=next!==2;
+    contact.disabled=next!==2;
+    designActions.hidden=next!==1;
+    checkoutActions.hidden=next!==2;
+    form.elements.consent.disabled=next!==2;
+    byId("octStepCheckout").disabled=!advanced;
+    for(const [id,n] of [["octStepDesign",1],["octStepCheckout",2]]) {
+      if(n===next)byId(id).setAttribute("aria-current","step");else byId(id).removeAttribute("aria-current");
+    }
+    if(next===1)approval.querySelector("input").checked=false;
+    if(next===2)estimateTax();
+    draw();
+    if(focus)(next===1?byId("estimate-start"):byId("octCheckoutTitle")).focus();
+  }
+  function advance() {
+    if (step===2) return;
+    const message=byId("octDesignMessage");
+    const amount=quantity();
+    if(!value("product")||!value("color")||!printSides().length||amount<12){
+      message.textContent=t.select;
+      message.scrollIntoView({block:"nearest"});
+      return;
+    }
+    if(!Number.isInteger(amount)||[...design.querySelectorAll('input[name^="size-"]:not(:disabled)')].some(el=>!el.validity.valid)){
+      message.textContent=t.fit;
+      return;
+    }
+    message.textContent="";
+    advanced=true;
+    window.gtag?.("event","begin_checkout",{currency:"USD",...(integerPrice(price?.apparel)?{value:price.apparel}:{})});
+    setStep(2);
+  }
+  function savePending(requestKey) {
+    pending=requestKey;
+    try{sessionStorage.setItem(pendingKey,requestKey);}catch{}
+  }
+  function showReceipt(record, redirect=false) {
+    receipt.hidden=false;
+    document.querySelector("[data-oct-checkout-layout]").hidden=true;
+    document.querySelector(".oct-quote-progress").hidden=true;
+    mobile.hidden=true;
+    document.body.classList.remove("oct-quote-with-mobile-price");
+    byId("octPaymentTitle").textContent=record.paid?t.paid:record.pending?t.preparing:t.awaiting;
+    receiptText.textContent=record.paid?t.done:record.payment_method==="zelle"?t.send:record.pending?t.retry:t.unpaid;
+    const details=byId("octPaymentDetails");
+    details.replaceChildren();
+    for(const [label,value] of [[t.receipt,record.order_number],[t.total,integerPrice(record.total)?money.format(record.total):""],
+      [t.recipient,record.zelle?.name&&record.zelle?.recipient?record.zelle.name+" · "+record.zelle.recipient:""]]){
+      if(!value)continue;
+      const term=document.createElement("dt"),description=document.createElement("dd");
+      term.textContent=label;description.textContent=value;details.append(term,description);
+    }
+    const payLink=byId("octPaymentLink");
+    payLink.hidden=true;
+    if(record.payment_url&&!record.paid){
+      try{
+        const url=new URL(record.payment_url);
+        if(url.protocol==="https:"&&["www.paypal.com","paypal.com"].includes(url.hostname)){
+          payLink.href=url.href;payLink.hidden=false;payLink.textContent=t.paypal;
+        }
+      }catch{}
+    }
+    retry.hidden=!!record.paid;
+    if(record.paid){try{sessionStorage.removeItem(pendingKey);}catch{}}
+    if(redirect&&!payLink.hidden)location.assign(payLink.href);
+    else byId("octPaymentTitle").focus();
+  }
+  async function resume(requestKey, finish=false) {
+    retry.disabled=true;
+    try{
+      const result=await api("checkout-status",{requestKey,finish},AbortSignal.timeout(25000));
+      if(result.checkout)showReceipt(result.checkout,finish);
+    }catch{if(!receipt.hidden)receiptText.textContent=t.fail;}
+    finally{retry.disabled=false;}
+  }
+  byId("estimate-start").textContent=t.design;
+  byId("octCheckoutTitle").textContent=t.checkout;
+  byId("octContinue").textContent=t.next+" →";
+  byId("octMobileContinue").textContent=t.nextSmall;
+  byId("octMobilePriceLabel").textContent=t.option;
+  document.querySelector(".oct-step-footnote").textContent=t.optionalShipping;
+  byId("octContinue").onclick=byId("octMobileContinue").onclick=byId("octStepCheckout").onclick=advance;
+  byId("octStepDesign").onclick=()=>setStep(1);
+  byId("octStartNewQuote").onclick=()=>{
+    pending=null;
+    try{sessionStorage.removeItem(pendingKey);}catch{}
+    receipt.hidden=true;
+    document.querySelector("[data-oct-checkout-layout]").hidden=false;
+    document.querySelector(".oct-quote-progress").hidden=false;
+    form.reset();
+    advanced=false;
+    setStep(1);
+  };
+  retry.onclick=()=>{if(pending)resume(pending,true);};
+  form.addEventListener("oct:checkout-pricing",event=>{price=event.detail;draw();});
+  for(const type of ["input","change"])form.addEventListener(type,event=>{
+    if(event.target?.type==="file")needsFileReview=false;
+    if(step===2&&["delivery",...names].includes(event.target?.name))estimateTax();
+    draw();
+  });
+  form.addEventListener("oct:artwork-state",draw);
+  setStep(1,false);
+  try{pending=sessionStorage.getItem(pendingKey);}catch{}
+  if(pending)resume(pending);
+  addEventListener("pageshow",event=>{if(event.persisted&&pending)resume(pending);});
+  window.octCheckout={
+    advance, acceptsSubmit:()=>step===2, isDirect:eligible,
+    setBusy(value){busy=value;draw();},
+    setIntent(data,requestKey){
+      if(!eligible())return;
+      savePending(requestKey);
+      data.set("checkout_method",value("payment_method"));
+      for(const [name,amount] of Object.entries({apparel:price.apparel,rush:price.rushFee,tax:price.tax,shipping:price.shipping,total:price.total})){
+        data.set("checkout_"+name,amount.toFixed(2));
+      }
+    },
+    handled(received,key){
+      if(!received.checkout)return false;
+      savePending(key);
+      showReceipt(received.checkout,true);
+      return true;
+    },
+    error(code){
+      if(code==="PRICE_CHANGED"){
+        contextKey=undefined;estimateTax();form.dispatchEvent(new Event("oct:checkout-reprice"));
+        approval.querySelector("input").checked=false;
+        return t.changed;
+      }
+      if(code==="ARTWORK_REVIEW"){needsFileReview=true;draw();return t.fileReview;}
+      if(code==="CHECKOUT_UNAVAILABLE"){paymentUnavailable=true;draw();return t.review;}
+      return "";
+    },
+    reset(){advanced=false;needsFileReview=false;paymentUnavailable=false;setStep(1);},
+  };
+})();

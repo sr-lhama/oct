@@ -166,6 +166,8 @@
     let requestKey = crypto.randomUUID();
     quote.addEventListener('submit', async event => {
       event.preventDefault();
+      const checkout=window.octCheckout;
+      if(checkout&&!checkout.acceptsSubmit()){checkout.advance();return;}
       if (submit.disabled || quote.elements.company_email.value) return;
       const show = (message, kind) => {
         result.className = 'form-result ' + kind;
@@ -182,24 +184,29 @@
       quote.elements.address.value=buildAddress();
       const data = new FormData(quote);
       data.set('requestKey', requestKey);
+      checkout?.setIntent(data,requestKey);
+      checkout?.setBusy(true);
       submit.disabled = true;
-      submit.textContent = 'Sending request…';
+      submit.textContent = data.has('checkout_method')?'Saving your order…':'Sending request…';
       show('', '');
       try {
         if(window.octDesignStudio)await window.octDesignStudio.prepare(data);
         const response = await fetch(quote.action, {method:'POST', body:data});
         const receipt = await response.json();
-        if (!response.ok || !receipt.request_id) throw new Error(receipt.error || 'Please try again.');
+        if (!response.ok || !receipt.request_id) throw new Error(checkout?.error(receipt.code) || receipt.error || 'Please try again.');
+        const processed=checkout?.handled(receipt,requestKey);
         requestKey = crypto.randomUUID();
-        if (!receipt.existing) window.octAnalytics?.lead('quote');
+        if (!receipt.existing && !processed) window.octAnalytics?.lead('quote');
         quote.dispatchEvent(new CustomEvent('oct:quote-submitted'));
+        if(processed)return;
         quote.reset();
+        checkout?.reset();
         show('Request ' + receipt.request_id + ' received. '+(receipt.email?.customer_sent?'A confirmation was sent to your email. ':'Your request is saved; no confirmation email has been sent yet. ')+'Our team will review your details and prepare the estimate. You can follow this request in My Account.', 'ok');
       } catch (error) {
         show('Unable to send your request. ' + (error instanceof SyntaxError ? 'Please try again or contact info@orlandocustomtees.com.' : error.message), 'error');
       } finally {
-        submit.disabled = false;
-        submit.innerHTML = label;
+        if(checkout)checkout.setBusy(false);
+        else {submit.disabled=false;submit.innerHTML=label;}
       }
     });
   }
