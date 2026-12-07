@@ -1,4 +1,4 @@
-name: Publish standalone DTF production studio
+name: Redirect DTF production studio to admin
 on:
   push:
     branches: [main]
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Publish only the standalone studio over FTPS
+      - name: Check admin integration and publish redirect over FTPS
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -30,55 +30,60 @@ jobs:
           import os
           import ssl
           from pathlib import Path
+          from urllib.request import urlopen
+
+          dashboard = "https://admin.orlandocustomtees.com/dashboard.html"
+          with urlopen(f"{dashboard}?revision={os.environ['GITHUB_SHA']}", timeout=20) as response:
+              if b'client.functions.invoke("oct-production-studio"' not in response.read():
+                  raise RuntimeError("The admin studio must be online before replacing the public studio")
 
           folder = "producao"
-          files = ("engine.js", "studio.js", "studio.css", "favicon.svg", "index.html")
+          retired = ("engine.js", "studio.js", "studio.css", "favicon.svg", "index.html")
           with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
               ftp.connect(os.environ["FTP_SERVER"], 21)
               ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
               ftp.prot_p()
               for anchor in ("index.html", "quote.html", "css/site.css"):
                   ftp.size(anchor)
-              try:
-                  ftp.cwd(folder)
-              except ftplib.error_perm as error:
-                  if not str(error).startswith("550"):
-                      raise
-                  ftp.mkd(folder)
-                  ftp.cwd(folder)
-              staged = [(name, name + ".upload-" + os.environ["GITHUB_RUN_ID"]) for name in files]
-              for name, temp in staged:
-                  with (Path(folder) / name).open("rb") as source:
-                      ftp.storbinary("STOR " + temp, source)
-              for name, temp in staged:
-                  ftp.rename(temp, name)
-                  print(f"Published /{folder}/{name}")
+              ftp.cwd(folder)
+              temp = ".htaccess.upload-" + os.environ["GITHUB_RUN_ID"]
+              with (Path(folder) / ".htaccess").open("rb") as source:
+                  ftp.storbinary("STOR " + temp, source)
+              ftp.rename(temp, ".htaccess")
+              for name in retired:
+                  try:
+                      ftp.delete(name)
+                  except ftplib.error_perm as error:
+                      if not str(error).startswith("550") or name in ftp.nlst():
+                          raise
+              print("Published the studio redirect and removed the former public files.")
           PY
 
-      - name: Verify the production URL and its isolated assets
+      - name: Verify every legacy studio URL
         run: |
           python - <<'PY'
+          import http.client
           import os
           import time
-          from pathlib import Path
-          from urllib.request import Request, urlopen
 
-          root = "https://orlandocustomtees.com/producao"
-          revision = os.environ["GITHUB_SHA"]
-          assets = {"": "index.html", "/engine.js": "engine.js", "/studio.js": "studio.js",
-                    "/studio.css": "studio.css", "/favicon.svg": "favicon.svg"}
-          for path, filename in assets.items():
-              expected = (Path("producao") / filename).read_bytes()
+          root = "/producao"
+          target = "https://admin.orlandocustomtees.com/dashboard.html#dtfproduction"
+          legacy_paths = ("/", "/index.html", "/engine.js", "/studio.js", "/studio.css", "/favicon.svg")
+          for path in legacy_paths:
               for attempt in range(4):
+                  connection = http.client.HTTPSConnection("orlandocustomtees.com", timeout=12)
                   try:
-                      request = Request(f"{root}{path}?revision={revision}", headers={"Cache-Control": "no-cache"})
-                      with urlopen(request, timeout=12) as response:
-                          if response.read() != expected:
-                              raise ValueError(f"Unexpected response bytes for {filename}")
+                      connection.request("GET", f"{root}{path}?revision={os.environ['GITHUB_SHA']}",
+                                         headers={"Cache-Control": "no-cache"})
+                      response = connection.getresponse()
+                      if response.status != 302 or response.getheader("Location") != target:
+                          raise ValueError(f"Unexpected redirect for {root}{path}: {response.status}")
                       print(f"Verified {root}{path}")
                       break
                   except (OSError, ValueError):
                       if attempt == 3:
                           raise
                       time.sleep(6)
+                  finally:
+                      connection.close()
           PY
