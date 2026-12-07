@@ -203,6 +203,7 @@
         checkout?.reset();
         show('Request ' + receipt.request_id + ' received. '+(receipt.email?.customer_sent?'A confirmation was sent to your email. ':'Your request is saved; no confirmation email has been sent yet. ')+'Our team will review your details and prepare the estimate. You can follow this request in My Account.', 'ok');
       } catch (error) {
+        checkout?.submissionFailed?.(requestKey);
         show('Unable to send your request. ' + (error instanceof SyntaxError ? 'Please try again or contact info@orlandocustomtees.com.' : error.message), 'error');
       } finally {
         if(checkout)checkout.setBusy(false);

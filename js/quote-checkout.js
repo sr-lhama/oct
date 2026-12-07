@@ -16,9 +16,12 @@
       review:"Our team will confirm price, delivery and availability for this project.",
       address:"Enter a complete delivery address to calculate the tax and total.",
       awaiting:"Your order is awaiting payment", preparing:"Preparing payment", paid:"Payment confirmed",
-      paypal:"Pay securely with PayPal", receipt:"Order", total:"Total", recipient:"Zelle recipient",
+      paypal:"Open PayPal in a new tab", receipt:"Order", total:"Total", recipient:"Zelle recipient",
+      cancelled:"This order was cancelled", closed:"Payment is closed for this order. Contact us if you’d like to place it again.",
+      loadingOrder:"Loading your order…", missing:"We couldn’t open this order. Check the link in your email or contact us for help.",
+      check:"Check payment or retry",
       send:"Send the exact total through your bank’s Zelle service and include your order number in the memo. We’ll begin processing after we confirm the funds in our account.",
-      unpaid:"Your order is saved. You can return here to continue payment or check its status.",
+      unpaid:"Your order is saved. You can pay in a new tab or return using the link in your confirmation email.",
       retry:"Your order is saved. Check again in a moment to open its payment link.",
       done:"We received your payment. You can follow your order in My Account.",
       fail:"The payment status is temporarily unavailable. Your order remains saved.",
@@ -36,9 +39,12 @@
       review:"Nossa equipe vai confirmar preço, entrega e disponibilidade para este projeto.",
       address:"Informe o endereço completo de entrega para calcular o imposto e o total.",
       awaiting:"Seu pedido aguarda pagamento", preparing:"Preparando o pagamento", paid:"Pagamento confirmado",
-      paypal:"Pagar com segurança pelo PayPal", receipt:"Pedido", total:"Total", recipient:"Destinatário do Zelle",
+      paypal:"Abrir PayPal em outra aba", receipt:"Pedido", total:"Total", recipient:"Destinatário do Zelle",
+      cancelled:"Este pedido foi cancelado", closed:"O pagamento deste pedido foi encerrado. Fale com a gente se quiser fazer um novo pedido.",
+      loadingOrder:"Carregando seu pedido…", missing:"Não conseguimos abrir este pedido. Confira o link no seu e-mail ou fale com a gente.",
+      check:"Consultar pagamento ou tentar novamente",
       send:"Envie o valor exato pelo Zelle do seu banco e inclua o número do pedido no memo. Vamos processar o pedido assim que confirmarmos o crédito na conta.",
-      unpaid:"Seu pedido foi salvo. Volte aqui para continuar o pagamento ou consultar o status.",
+      unpaid:"Seu pedido foi salvo. Você pode pagar em outra aba ou retornar pelo link do e-mail de confirmação.",
       retry:"Seu pedido foi salvo. Consulte novamente em instantes para abrir o link de pagamento.",
       done:"Recebemos o pagamento. Acompanhe seu pedido em Minha Conta.",
       fail:"O status do pagamento está temporariamente indisponível. Seu pedido está salvo.",
@@ -56,9 +62,12 @@
       review:"Nuestro equipo confirmará el precio, la entrega y la disponibilidad.",
       address:"Completa la dirección de entrega para calcular el impuesto y el total.",
       awaiting:"Tu pedido está pendiente de pago", preparing:"Preparando el pago", paid:"Pago confirmado",
-      paypal:"Pagar de forma segura con PayPal", receipt:"Pedido", total:"Total", recipient:"Destinatario de Zelle",
+      paypal:"Abrir PayPal en otra pestaña", receipt:"Pedido", total:"Total", recipient:"Destinatario de Zelle",
+      cancelled:"Este pedido fue cancelado", closed:"El pago de este pedido está cerrado. Contáctanos si deseas hacer un nuevo pedido.",
+      loadingOrder:"Cargando tu pedido…", missing:"No pudimos abrir este pedido. Revisa el enlace de tu correo o contáctanos.",
+      check:"Consultar el pago o reintentar",
       send:"Envía el importe exacto con Zelle desde tu banco e incluye el número de pedido en la nota. Procesaremos el pedido al confirmar el depósito.",
-      unpaid:"Tu pedido está guardado. Regresa aquí para pagar o consultar el estado.",
+      unpaid:"Tu pedido está guardado. Puedes pagar en otra pestaña o regresar desde tu correo de confirmación.",
       retry:"Tu pedido está guardado. Vuelve a consultar en unos segundos para abrir el enlace de pago.",
       done:"Recibimos tu pago. Sigue el pedido en Mi cuenta.",
       fail:"El estado del pago no está disponible. Tu pedido sigue guardado.",
@@ -77,10 +86,12 @@
   const payment = byId("octPaymentOptions"), zelle = byId("octZelleOption");
   const receipt = byId("octPaymentReceipt"), receiptText = byId("octPaymentDescription"), retry = byId("octPaymentRetry");
   const pendingKey = "oct-active-checkout-v1";
+  const checkoutKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const names = ["shipping_street","shipping_unit","shipping_city","shipping_state","shipping_zip"];
   let step = 1, advanced = false, price, taxContext, contextKey, contextTimer, contextRevision = 0, contextAbort, pending;
   let busy = false, needsFileReview = false;
-  let paymentUnavailable = false;
+  let paymentUnavailable = false, loadedOrder = false, checkingPayment = false, preparingFor = null;
+  let paymentTab;
   const value = name => form.elements[name]?.value.trim() ?? "";
   const validAddress = () => names.filter(name=>name!=="shipping_unit").every(name=>value(name)) &&
     /^\d{5}(?:-\d{4})?$/.test(value("shipping_zip"));
@@ -104,7 +115,7 @@
     const res = await fetch(form.action,{
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields}),signal
     });
-    if (!res.ok) throw new Error("checkout unavailable");
+    if (!res.ok) throw new Error(String(res.status));
     return res.json();
   }
   function draw() {
@@ -197,14 +208,44 @@
     pending=requestKey;
     try{sessionStorage.setItem(pendingKey,requestKey);}catch{}
   }
-  function showReceipt(record, redirect=false) {
+  function openPaymentTab(requestKey) {
+    try {
+      const tab=window.open("about:blank","_blank");
+      if(!tab)return;
+      paymentTab={requestKey,tab};
+      tab.opener=null;
+      tab.document.documentElement.lang=lang;
+      tab.document.title="Orlando Custom Tees";
+      const message=tab.document.createElement("p");
+      message.textContent=t.preparing+"…";
+      message.style.cssText="font:600 18px system-ui;color:#123b61;margin:32px";
+      tab.document.body.append(message);
+    }catch{
+      // The payment button on the saved order remains available if a browser blocks the tab.
+    }
+  }
+  function finishPaymentTab(requestKey) {
+    if(paymentTab?.requestKey!==requestKey)return;
+    const {tab}=paymentTab;
+    paymentTab=null;
+    if(tab.closed)return;
+    const link=byId("octPaymentLink");
+    if(link.hidden||!link.href)tab.close();
+    else tab.location.replace(link.href);
+  }
+  function revealReceipt() {
     receipt.hidden=false;
     document.querySelector("[data-oct-checkout-layout]").hidden=true;
     document.querySelector(".oct-quote-progress").hidden=true;
     mobile.hidden=true;
     document.body.classList.remove("oct-quote-with-mobile-price");
-    byId("octPaymentTitle").textContent=record.paid?t.paid:record.pending?t.preparing:t.awaiting;
-    receiptText.textContent=record.paid?t.done:record.payment_method==="zelle"?t.send:record.pending?t.retry:t.unpaid;
+  }
+  function showReceipt(record, focus=false) {
+    loadedOrder=true;
+    revealReceipt();
+    const closed=record.status==="cancelled";
+    byId("octPaymentTitle").textContent=record.paid?t.paid:closed?t.cancelled:t.awaiting;
+    receiptText.textContent=record.paid?t.done:closed?t.closed:record.payment_method==="zelle"&&record.zelle?t.send:record.pending?t.retry:t.unpaid;
     const details=byId("octPaymentDetails");
     details.replaceChildren();
     for(const [label,value] of [[t.receipt,record.order_number],[t.total,integerPrice(record.total)?money.format(record.total):""],
@@ -215,26 +256,40 @@
     }
     const payLink=byId("octPaymentLink");
     payLink.hidden=true;
-    if(record.payment_url&&!record.paid){
+    payLink.removeAttribute("href");
+    if(record.payment_url&&!record.paid&&!closed){
       try{
         const url=new URL(record.payment_url);
-        if(url.protocol==="https:"&&["www.paypal.com","paypal.com"].includes(url.hostname)){
+        if(url.protocol==="https:"&&!url.username&&!url.password&&["www.paypal.com","paypal.com"].includes(url.host)){
           payLink.href=url.href;payLink.hidden=false;payLink.textContent=t.paypal;
         }
       }catch{}
     }
-    retry.hidden=!!record.paid;
-    if(record.paid){try{sessionStorage.removeItem(pendingKey);}catch{}}
-    if(redirect&&!payLink.hidden)location.assign(payLink.href);
-    else byId("octPaymentTitle").focus();
+    retry.hidden=record.paid||closed;
+    if(focus)byId("octPaymentTitle").focus();
   }
-  async function resume(requestKey, finish=false) {
+  async function resume(requestKey, finish=false, focus=false) {
+    if(checkingPayment)return;
+    checkingPayment=true;
     retry.disabled=true;
     try{
-      const result=await api("checkout-status",{requestKey,finish},AbortSignal.timeout(25000));
-      if(result.checkout)showReceipt(result.checkout,finish);
-    }catch{if(!receipt.hidden)receiptText.textContent=t.fail;}
-    finally{retry.disabled=false;}
+      const result=await api("checkout-status",{requestKey,finish},AbortSignal.timeout(50000));
+      if(pending!==requestKey||!result.checkout)return;
+      showReceipt(result.checkout,focus);
+      return result.checkout;
+    }catch(error){
+      if(pending!==requestKey)return;
+      if(error.message==="404"&&!loadedOrder){
+        if(receipt.hidden){pending=null;try{sessionStorage.removeItem(pendingKey);}catch{}}
+        else{receiptText.textContent=t.missing;retry.hidden=true;}
+      }else if(!receipt.hidden)receiptText.textContent=t.fail;
+    }finally{retry.disabled=false;checkingPayment=false;}
+  }
+  function preparePayment(requestKey, record){
+    if(record?.pending&&record.payment_method==="paypal"&&preparingFor!==requestKey){
+      preparingFor=requestKey;
+      void resume(requestKey,true).finally(()=>finishPaymentTab(requestKey));
+    }else finishPaymentTab(requestKey);
   }
   byId("estimate-start").textContent=t.design;
   byId("octCheckoutTitle").textContent=t.checkout;
@@ -245,7 +300,8 @@
   byId("octContinue").onclick=byId("octMobileContinue").onclick=byId("octStepCheckout").onclick=advance;
   byId("octStepDesign").onclick=()=>setStep(1);
   byId("octStartNewQuote").onclick=()=>{
-    pending=null;
+    if(paymentTab){paymentTab.tab.close();paymentTab=null;}
+    pending=null;loadedOrder=false;preparingFor=null;
     try{sessionStorage.removeItem(pendingKey);}catch{}
     receipt.hidden=true;
     document.querySelector("[data-oct-checkout-layout]").hidden=false;
@@ -254,6 +310,7 @@
     advanced=false;
     setStep(1);
   };
+  retry.textContent=t.check;
   retry.onclick=()=>{if(pending)resume(pending,true);};
   form.addEventListener("oct:checkout-pricing",event=>{price=event.detail;draw();});
   for(const type of ["input","change"])form.addEventListener(type,event=>{
@@ -264,24 +321,43 @@
   form.addEventListener("oct:artwork-state",draw);
   setStep(1,false);
   try{pending=sessionStorage.getItem(pendingKey);}catch{}
-  if(pending)resume(pending);
+  const emailKey=new URLSearchParams(location.hash.slice(1)).get("checkout");
+  if(checkoutKeyPattern.test(emailKey||"")){
+    savePending(emailKey);
+    history.replaceState(null,"",location.pathname+location.search);
+    revealReceipt();
+    byId("octPaymentTitle").textContent=t.loadingOrder;
+  }
+  if(pending){
+    const key=pending;
+    void resume(key).then(record=>preparePayment(key,record));
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible"&&loadedOrder&&pending&&!retry.hidden)void resume(pending);
+  });
   addEventListener("pageshow",event=>{if(event.persisted&&pending)resume(pending);});
   window.octCheckout={
     advance, acceptsSubmit:()=>step===2, isDirect:eligible,
     setBusy(value){busy=value;draw();},
     setIntent(data,requestKey){
       if(!eligible())return;
-      savePending(requestKey);
       data.set("checkout_method",value("payment_method"));
+      data.set("checkout_language",lang);
+      savePending(requestKey);
+      if(value("payment_method")==="paypal")openPaymentTab(requestKey);
       for(const [name,amount] of Object.entries({apparel:price.apparel,rush:price.rushFee,tax:price.tax,shipping:price.shipping,total:price.total})){
         data.set("checkout_"+name,amount.toFixed(2));
       }
     },
     handled(received,key){
-      if(!received.checkout)return false;
+      if(!received.checkout){finishPaymentTab(key);return false;}
       savePending(key);
       showReceipt(received.checkout,true);
+      preparePayment(key,received.checkout);
       return true;
+    },
+    submissionFailed(key){
+      if(paymentTab?.requestKey===key){paymentTab.tab.close();paymentTab=null;}
     },
     error(code){
       if(code==="PRICE_CHANGED"){

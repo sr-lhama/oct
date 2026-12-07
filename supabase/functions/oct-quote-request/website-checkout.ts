@@ -73,30 +73,10 @@ export async function checkoutTax(settings:Settings|null,input:QuoteInput): Prom
   return {rate:round(floridaStateRate+countySurtax[county]),county,year:taxYear};
 }
 
-let cachedPayPal:{ready:boolean;expiresAt:number}|undefined;
-let paypalCheck:Promise<boolean>|undefined;
-export async function paypalCheckoutReady(url:string,service:string):Promise<boolean>{
-  if(cachedPayPal&&cachedPayPal.expiresAt>Date.now())return cachedPayPal.ready;
-  if(paypalCheck)return paypalCheck;
-  paypalCheck=(async()=>{
-    let ready=false;
-    try{
-      const res=await fetch(url+"/functions/v1/oct-paypal-live",{method:"POST",
-        headers:{"Content-Type":"application/json",Authorization:"Bearer "+service,apikey:service},
-        body:JSON.stringify({action:"check_checkout"}),signal:AbortSignal.timeout(10500)});
-      ready=res.ok&&(await res.json()).ready===true;
-    }catch{}
-    cachedPayPal={ready,expiresAt:Date.now()+(ready?300000:15000)};
-    return ready;
-  })();
-  try{return await paypalCheck;}finally{paypalCheck=undefined;}
-}
-
-export async function checkoutContext(db:any,fields:Record<string,unknown>,url:string,service:string) {
+export async function checkoutContext(db:any,fields:Record<string,unknown>) {
   const settings=await checkoutSettings(db);
-  const [tax,ready]=await Promise.all([checkoutTax(settings,checkoutInputs(name=>fields[name])),
-    settings?.paypal_enabled?paypalCheckoutReady(url,service):false]);
-  return { enabled:!!(ready&&tax),taxRate:tax?.rate??null,
+  const tax=await checkoutTax(settings,checkoutInputs(name=>fields[name]));
+  return { enabled:!!(settings?.paypal_enabled&&tax),taxRate:tax?.rate??null,
     zelle:!!(settings?.zelle_name&&settings.zelle_recipient) };
 }
 
@@ -194,7 +174,8 @@ export async function checkoutStatus(db:any,url:string,service:string,req:Checko
   if(error||order?.quote_review?.checkout_method!==req.checkout_method)throw Error("Order could not be verified");
   const {data:payment,error:paymentError}=await db.from("payments").select("id").eq("order_id",orderId).eq("status","paid").eq("provider",req.checkout_method).eq("amount",order.total).limit(1).maybeSingle();
   if(paymentError)throw paymentError;
-  const record={order_number:order.order_number,total:Number(order.total),payment_method:req.checkout_method,paid:!!payment};
+  const record={order_number:order.order_number,total:Number(order.total),status:order.status,
+    payment_method:req.checkout_method,paid:!!payment};
   if(payment||order.status!=="awaiting_payment")return {...record,pending:false};
   if(req.checkout_method==="zelle"){
     const settings=await checkoutSettings(db);
@@ -205,7 +186,7 @@ export async function checkoutStatus(db:any,url:string,service:string,req:Checko
     .select("payment_url,paypal_status").eq("order_id",orderId).maybeSingle();
   if(invoiceError)throw invoiceError;
   const storedLink=["SENT","UNPAID","PAYMENT_PENDING","PARTIALLY_PAID"].includes(invoice?.paypal_status)?paymentLink(invoice.payment_url):null;
-  if(storedLink)return {...record,pending:false,payment_url:storedLink};
+  if(storedLink&&!finish)return {...record,pending:false,payment_url:storedLink};
   if(finish){
     try {
       const res=await fetch(url+"/functions/v1/oct-paypal-live",{method:"POST",
@@ -217,5 +198,5 @@ export async function checkoutStatus(db:any,url:string,service:string,req:Checko
       }
     }catch{} // The existing invoice lease can be retried using the same order.
   }
-  return {...record,pending:true};
+  return storedLink?{...record,pending:false,payment_url:storedLink}:{...record,pending:true};
 }

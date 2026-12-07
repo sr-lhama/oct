@@ -1,10 +1,11 @@
 import { OCTProduction } from "./production-calendar.js";
 import { customerEmail, quoteWelcome } from "./customer-email.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { websitePaymentFollowup } from "./checkout-followup.ts";
 import {
  CheckoutInputError, checkCheckoutArtwork, checkStandardCheckout, checkoutContext, checkoutInputs,
  checkoutMethod, checkoutSettings, checkoutStatus, checkoutTax, finalizedPricing, formattedCheckoutAddress,
- isCheckoutKey, paypalCheckoutReady, verifyDisplayedAmount
+ isCheckoutKey, verifyDisplayedAmount
 } from "./website-checkout.ts";
 const origins=new Set(["https://sr-lhama.github.io","https://orlandocustomtees.com","https://www.orlandocustomtees.com"]);
 const cors=(origin:string|null)=>({"Access-Control-Allow-Origin":origin&&origins.has(origin)?origin:"https://sr-lhama.github.io","Vary":"Origin","Access-Control-Allow-Headers":"content-type,apikey,authorization,x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS"});
@@ -124,7 +125,10 @@ Deno.serve(async(req:Request)=>{
    const raw=await req.text();
    if(raw.length>2400)return response(413,{error:"Request too large"},origin);
    const input=JSON.parse(raw);
-   if(input?.action==="checkout-context")return response(200,await checkoutContext(db,input,url,service),origin);
+   if(input?.action==="website-payment-followup"&&!origin){
+    return await websitePaymentFollowup(db,req.headers.get("x-oct-job-token"),url,service);
+   }
+   if(input?.action==="checkout-context")return response(200,await checkoutContext(db,input),origin);
    if(input?.action==="checkout-status"&&isCheckoutKey(input.requestKey)){
     const row=await savedQuote(input.requestKey);
     if(!row||!row.checkout_method)return response(404,{error:"Checkout not found"},origin);
@@ -177,21 +181,33 @@ Deno.serve(async(req:Request)=>{
  }
  if(attachments.reduce((n,x)=>n+x[1].size,0)>10*1024*1024)return response(400,{error:"Artwork exceeds 10MB combined"},origin);
  let designs:Record<string,any>;try{designs=validatedDesign(form,product,attachments)}catch{return response(400,{error:"The design is outside its selected print area or does not match the artwork. Reopen Design Studio and save again."},origin)}
+ const pendingMethod=field(form,"checkout_method",12);
+ const language=field(form,"checkout_language",2);
  const previews:[string,File][]=[];
- for(const side of ["front","back"]){const v=form.get(side+"Mockup");if(v instanceof File&&v.size>0){if(!designs[side]||v.type!=="image/jpeg"||v.size>1024*1024)return response(400,{error:"Invalid customer preview"},origin);previews.push([side,v]);}}
+ for(const side of ["front","back"]){
+  const file=form.get(side+"Mockup");
+  if(!(file instanceof File)||!file.size)continue;
+  const original=attachments.find(([name])=>name===side+"Artwork")?.[1];
+  const placement=field(form,side,80);
+  const active=Object.hasOwn(DESIGN_AREAS[side],placement)||(side==="front"&&placement==="Both chest sides");
+  if((!designs[side]&&!(pendingMethod&&active&&original&&["image/png","image/jpeg"].includes(original.type)))||
+    file.type!=="image/jpeg"||file.size>1024*1024)return response(400,{error:"Invalid customer preview"},origin);
+  const signature=new Uint8Array(await file.slice(0,3).arrayBuffer());
+  if(signature[0]!==255||signature[1]!==216||signature[2]!==255)return response(400,{error:"Invalid customer preview"},origin);
+  previews.push([side,file]);
+ }
  const requestKey=field(form,"requestKey",120);
  if(requestKey&&!/^[0-9a-f-]{36}$/i.test(requestKey))return response(400,{error:"Invalid request key"},origin);
  if(requestKey){
   try{
    const prior=await savedQuote(requestKey);
-   if(prior)return await receipt(prior,true,true);
+   if(prior)return await receipt(prior,false,true);
   }catch{return response(503,{error:"Unable to check the existing request"},origin);}
  }
  const hash=await ipHash(req,service);
  const {data:allowed,error:rateError}=await db.rpc("oct_allow_quote_request",{p_ip_hash:hash});
  if(rateError){console.error("Quote rate limiter unavailable",rateError);return response(503,{error:"Our quote form is temporarily unavailable. Please try again or contact info@orlandocustomtees.com."},origin)}
  if(!allowed)return response(429,{error:"Too many requests. Please try again later or contact info@orlandocustomtees.com."},origin);
- const pendingMethod=field(form,"checkout_method",12);
  const input=checkoutInputs(name=>form.get(name));
  let method:"paypal"|"zelle"|null=null;
  let pricing=await websitePricing(url,form,product,sizes,qty,shipping,production?.fee??0);
@@ -202,9 +218,6 @@ Deno.serve(async(req:Request)=>{
    }
    const settings=await checkoutSettings(db);
    method=checkoutMethod(pendingMethod,settings);
-   if(method==="paypal"&&!(await paypalCheckoutReady(url,service))){
-    throw new CheckoutInputError("CHECKOUT_UNAVAILABLE","Card payments are temporarily unavailable. You can request a quote.");
-   }
    checkStandardCheckout(product,qty,field(form,"artwork_option",16),field(form,"notes",3000),field(form,"preview_confirmed",8));
    const sides=["front","back"].filter(side=>field(form,side,80)&&field(form,side,80)!=="None");
    await checkCheckoutArtwork(sides.map(side=>({
@@ -229,13 +242,23 @@ Deno.serve(async(req:Request)=>{
    if(error)throw new Error("Artwork upload failed");
    uploaded[fieldName]=path;paths.push(path);
   }
-  for(const [side,file] of previews){const path="incoming/"+id+"/"+crypto.randomUUID()+"-customer-preview-"+side+".jpg";const {error}=await db.storage.from("order-artworks").upload(path,file,{upsert:false,contentType:"image/jpeg"});if(!error){paths.push(path);designs[side].customer_preview_path=path;}}
+  const previewPaths:Record<string,string>={};
+  for(const [side,file] of previews){
+   const path="incoming/"+id+"/"+crypto.randomUUID()+"-customer-preview-"+side+".jpg";
+   const {error}=await db.storage.from("order-artworks").upload(path,file,{upsert:false,contentType:"image/jpeg"});
+   if(!error){
+    paths.push(path);previewPaths[side]=path;
+    if(designs[side])designs[side].customer_preview_path=path;
+   }
+  }
   const data={
    id,request_number:num,request_key:requestKey||null,customer_name:name,
    company:field(form,"company",130)||null,email,phone,product,color:field(form,"color",100),
    sizes,quantity:qty,front_print:field(form,"front",80),back_print:field(form,"back",80),
-   front_dimensions:{width:field(form,"frontW",8),height:field(form,"frontH",8),...(designs.front?{design:designs.front}:{})},
-   back_dimensions:{width:field(form,"backW",8),height:field(form,"backH",8),...(designs.back?{design:designs.back}:{})},
+   front_dimensions:{width:field(form,"frontW",8),height:field(form,"frontH",8),...(designs.front?{design:designs.front}:{}),
+    ...(previewPaths.front?{customer_preview_path:previewPaths.front}:{})},
+   back_dimensions:{width:field(form,"backW",8),height:field(form,"backH",8),...(designs.back?{design:designs.back}:{}),
+    ...(previewPaths.back?{customer_preview_path:previewPaths.back}:{})},
    delivery:field(form,"delivery",30),shipping_address:method?formattedCheckoutAddress(input):field(form,"address",500),
    need_by:production?production.date:(field(form,"need_by",12)||null),
    production_mode:production?.mode??null,production_days:production?.days??null,rush_fee:production?.fee??null,
@@ -243,7 +266,7 @@ Deno.serve(async(req:Request)=>{
    shipping_street:field(form,"shipping_street",180)||null,shipping_unit:field(form,"shipping_unit",100)||null,
    shipping_city:field(form,"shipping_city",90)||null,shipping_state:field(form,"shipping_state",2)||null,
    shipping_zip:field(form,"shipping_zip",10)||null,
-   website_pricing:pricing,status:"new",
+   website_pricing:method?{...pricing,checkout_language:["en","pt","es"].includes(language)?language:"en"}:pricing,status:"new",
    ...(method?{checkout_method:method,checkout_confirmed_at:new Date().toISOString()}:{})
   };
   if(method){
@@ -251,7 +274,7 @@ Deno.serve(async(req:Request)=>{
    if(checkout.error||!checkout.data?.id)throw Error("Unable to create order");
    if(!checkout.data.inserted&&paths.length)await db.storage.from("order-artworks").remove(paths);
    paths.length=0;
-   return await receipt(checkout.data,true,!checkout.data.inserted);
+   return await receipt(checkout.data,!language,!checkout.data.inserted);
   }
   const {error}=await db.from("quote_requests").insert(data);
   if(error?.code==="23505"&&isCheckoutKey(requestKey)){

@@ -150,7 +150,7 @@ form.addEventListener('reset',()=>queueMicrotask(()=>{hidden.value='{}';applyPre
 const readImage=src=>new Promise((resolve,reject)=>{const i=new Image();const timer=setTimeout(()=>reject(Error('Image timeout')),8000);i.onload=()=>{clearTimeout(timer);resolve(i)};i.onerror=()=>{clearTimeout(timer);reject(Error('Image unavailable'))};i.src=src});
 async function decodeFile(f){const url=URL.createObjectURL(f);try{return await readImage(url)}finally{URL.revokeObjectURL(url)}}
 function areaOf(side,p,photo,canvas){
- if(!supported(p)||!photo)return null;
+ if(!p?.inches||!photo)return null;
  const probe=document.createElement('div');window.octQuotePositions.apply(probe,p,product(),side);
  const s=k=>parseFloat(probe.style.getPropertyValue(k))/100;
  const factor=Math.min((canvas.width-40)/photo.naturalWidth,(canvas.height-40)/photo.naturalHeight),w=photo.naturalWidth*factor,h=photo.naturalHeight*factor,left=(canvas.width-w)/2,top=(canvas.height-h)/2;
@@ -169,7 +169,15 @@ function draw(canvas,side,p,photo,img,state,guide){
  if(!photo)return null;
  const scale=Math.min((canvas.width-40)/photo.naturalWidth,(canvas.height-40)/photo.naturalHeight),w=photo.naturalWidth*scale,h=photo.naturalHeight*scale;ctx.drawImage(photo,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
  const a=areaOf(side,p,photo,canvas);if(!a)return null;
- if(img){const g=geometry(p,img,state);ctx.save();ctx.beginPath();ctx.rect(a.x,a.y,a.aw,a.ah);ctx.clip();ctx.translate(a.x+state.x*a.aw,a.y+state.y*a.ah);ctx.rotate(state.rotation*Math.PI/180);const iw=a.aw*g.w/p.inches[0],ih=a.ah*g.h/p.inches[1];ctx.drawImage(img,-iw/2,-ih/2,iw,ih);ctx.restore()}
+ if(img&&state){const g=geometry(p,img,state);ctx.save();ctx.beginPath();ctx.rect(a.x,a.y,a.aw,a.ah);ctx.clip();ctx.translate(a.x+state.x*a.aw,a.y+state.y*a.ah);ctx.rotate(state.rotation*Math.PI/180);const iw=a.aw*g.w/p.inches[0],ih=a.ah*g.h/p.inches[1];ctx.drawImage(img,-iw/2,-ih/2,iw,ih);ctx.restore()}
+ if(img&&!state){
+  const width=p.double?a.aw*.4:a.aw;
+  const factor=Math.min(width/img.naturalWidth,a.ah/img.naturalHeight);
+  const w=img.naturalWidth*factor,h=img.naturalHeight*factor;
+  for(const left of p.double?[a.x,a.x+a.aw-width]:[a.x]){
+   ctx.drawImage(img,left+(width-w)/2,a.y+(a.ah-h)/2,w,h);
+  }
+ }
  if(guide){ctx.save();ctx.strokeStyle='#08a8de';ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.strokeRect(a.x,a.y,a.aw,a.ah);ctx.restore()}
  return a;
 }
@@ -239,6 +247,29 @@ function open(){
 }
 launch.onclick=open;
 window.octDesignStudio={async prepare(data){
- const d=parse(),clean={},snapshot=[];for(const side of sides){const m=d[side];if(validMeta(m,side)){clean[side]=m;snapshot.push({side,m,source:imgFor(side).src,file:fileFor(side)})}}data.set('design_studio',JSON.stringify(clean));for(const {side,m,source,file} of snapshot){try{const p=position(side,m.position),photo=await readImage(source),art=await decodeFile(file),canvas=document.createElement('canvas');canvas.width=canvas.height=640;draw(canvas,side,p,photo,art,{...m},false);const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.85));if(blob&&blob.size<=1024*1024)data.set(side+'Mockup',blob,side+'-customer-preview.jpg')}catch{/* Original and geometry are preserved if a preview cannot be rendered. */}}
+ const saved=parse(),clean={},snapshot=[];
+ for(const side of sides){
+  const metadata=validMeta(saved[side],side)?saved[side]:null;
+  if(metadata)clean[side]=metadata;
+  const file=data.get(side+'Artwork'),garment=imgFor(side);
+  const printPosition=position(side,data.get(side));
+  if((metadata||data.has('checkout_method'))&&printPosition?.inches&&file?.size&&
+    ['image/png','image/jpeg'].includes(file.type)&&!garment.hidden&&garment.src){
+   snapshot.push({side,metadata,printPosition,source:garment.src,file});
+  }
+ }
+ data.set('design_studio',JSON.stringify(clean));
+ await Promise.all(snapshot.map(async ({side,metadata,printPosition,source,file})=>{
+  try {
+   const [photo,art]=await Promise.all([readImage(source),decodeFile(file)]);
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=640;
+   draw(canvas,side,printPosition,photo,art,metadata?{...metadata}:null,false);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));
+   if(blob?.size&&blob.size<=1024*1024)data.set(side+'Mockup',blob,side+'-customer-preview.jpg');
+  } catch {
+   // Keep the original artwork and print placement if a preview cannot be rendered.
+  }
+ }));
 }};
 })();

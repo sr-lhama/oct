@@ -29,6 +29,7 @@
 .oct-payment-receipt dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 12px;border-block:1px solid #e0ebf3;padding:14px 0}
 .oct-payment-receipt dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 .oct-payment-actions{display:flex;gap:10px;flex-wrap:wrap}
+.oct-quote-progress[hidden],[data-oct-checkout-layout][hidden],.oct-payment-actions [hidden]{display:none!important}
 [data-oct-checkout-layout][hidden]{display:none!important}
 #octMobileQuote{display:none}
 .oct-quote-progress button:focus-visible,.oct-payment-options label:focus-within{outline:2px solid #006492;outline-offset:2px}

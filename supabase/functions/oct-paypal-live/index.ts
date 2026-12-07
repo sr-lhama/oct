@@ -120,6 +120,75 @@ async function findOrderInvoice(token:string,orderNumber:string,invoiceNumber:st
   if(matches.size>1)throw new RequestError(409,"Há mais de uma fatura para este pedido no PayPal. Revise antes de enviar.");
   return matches.values().next().value;
 }
+
+async function expireCheckout(db:any,order:any,email:string,lease:string){
+  if(!orderIdPattern.test(lease||"")||order.quote_review?.checkout_method!=="paypal"||
+    order.quote_review?.approval_source!=="website_preview")return {closed:false};
+  const allowed=async()=>{
+    const result=await db.rpc("oct_website_payment_followup_current",{p_order:order.id,p_lease:lease,p_stage:4});
+    if(result.error)throw result.error;
+    return result.data===true;
+  };
+  if(!await allowed())return {closed:false};
+  if(!email||!(cents(order.total)>0))throw Error("Missing checkout invoice details");
+
+  const inserted=await db.from(invoiceTable).upsert({
+    order_id:order.id,invoice_number:"OCT-L-"+order.id.replaceAll("-","").slice(0,19),
+    amount:order.total,recipient_email:email,
+  },{onConflict:"order_id",ignoreDuplicates:true});
+  if(inserted.error)throw inserted.error;
+  const claim=await db.rpc("oct_claim_live_invoice_creation",{p_order:order.id});
+  if(claim.error)throw claim.error;
+  if(!claim.data)return {closed:false,retry:true};
+  try {
+    if(!await allowed())return {closed:false};
+    const result=await db.from(invoiceTable).select("*").eq("order_id",order.id).single();
+    if(result.error)throw result.error;
+    let row=result.data;
+    const token=await paypalToken();
+    if(!row.paypal_id){
+      const found=await findOrderInvoice(token,order.order_number,row.invoice_number);
+      if(found){
+        const remote=await paypal(token,invoices+"/"+found.id);
+        if(remote.id!==found.id||remote.amount?.currency_code!=="USD"||cents(remote.amount.value)!==cents(row.amount)||
+          remote.primary_recipients?.length!==1||remote.primary_recipients[0].billing_info?.email_address?.trim().toLowerCase()!==row.recipient_email||
+          !remote.detail?.invoice_number)throw Error("Unlinked invoice could not be matched to the checkout");
+        const linked=await db.from(invoiceTable).update({paypal_id:remote.id,invoice_number:remote.detail.invoice_number})
+          .eq("order_id",order.id).select("*").single();
+        if(linked.error)throw linked.error;
+        row=linked.data;
+      }
+    }
+
+    let status="DRAFT";
+    if(row.paypal_id){
+      const state=await refreshInvoice(db,row,token);
+      status=state.status;
+      if(state.paid)return {closed:false};
+      if(["SENT","UNPAID"].includes(status)){
+        if(!await allowed())return {closed:false};
+        const paid=state.invoice.payments?.paid_amount;
+        if(state.invoice.payments?.transactions?.length||(paid&&(paid.currency_code!=="USD"||cents(paid.value)!==0))){
+          return {closed:false,retry:true};
+        }
+        await paypal(token,invoices+"/"+row.paypal_id+"/cancel",JSON.stringify({
+          subject:"Order payment window ended · "+order.order_number,
+          send_to_recipient:false,send_to_invoicer:false,
+        }));
+        status=(await refreshInvoice(db,row,token)).status;
+      }
+      if(!["DRAFT","CANCELLED"].includes(status))return {closed:false,retry:true};
+    }
+    const updated=await db.from(invoiceTable).update({paypal_status:status,payment_url:null}).eq("order_id",order.id);
+    if(updated.error)throw updated.error;
+    const closed=await db.rpc("oct_close_website_payment_followup",{p_order:order.id,p_lease:lease});
+    if(closed.error)throw closed.error;
+    return {closed:closed.data===true};
+  }finally{
+    await db.from(invoiceTable).update({creation_lease_until:null}).eq("order_id",order.id);
+  }
+}
+
 async function checkWebhookConfiguration(token: string,url: string){
   const webhookId=Deno.env.get("PAYPAL_LIVE_WEBHOOK_ID")?.trim();
   if(!webhookId||!/^[a-z0-9-]{8,100}$/i.test(webhookId))throw new RequestError(503,"Cadastre o Webhook ID Live do painel novo antes de emitir.");
@@ -173,7 +242,7 @@ Deno.serve(async(req:Request)=>{
     if(req.headers.has("paypal-transmission-id"))return reply(await processWebhook(req,db,input,raw));
     const jwt=req.headers.get("authorization")?.replace(/^Bearer /i,"");
     if(!jwt)return reply(401);
-    const checkoutAction=["issue_checkout","check_checkout"].includes(input.action);
+    const checkoutAction=["issue_checkout","check_checkout","expire_checkout"].includes(input.action);
     const fromWebsite=checkoutAction&&!origin&&jwt===service;
     if(checkoutAction&&!fromWebsite)return reply(403);
     let userId:string|undefined,admin=false;
@@ -187,7 +256,7 @@ Deno.serve(async(req:Request)=>{
       admin=profile.data?.role==="admin";
       if(!["status","issue_approved"].includes(input.action)&&!admin)return reply(403);
     }
-    if(!["issue","issue_approved","resend","status","check_setup","check_checkout","issue_checkout"].includes(input.action))return reply(400);
+    if(!["issue","issue_approved","resend","status","check_setup","check_checkout","issue_checkout","expire_checkout"].includes(input.action))return reply(400);
     if(["check_setup","check_checkout"].includes(input.action)){
       await checkWebhookConfiguration(await paypalToken(),url);
       return reply(200,{ready:true});
@@ -199,6 +268,10 @@ Deno.serve(async(req:Request)=>{
     const customer=order?.customers as unknown as {user_id?:string;email?:string};
     if(!order||(!fromWebsite&&!admin&&customer?.user_id!==userId)||
       (fromWebsite&&(order.quote_review?.approval_source!=="website_preview"||order.quote_review?.checkout_method!=="paypal")))return reply(404);
+    if(input.action==="expire_checkout"){
+      const result=await expireCheckout(db,order,customer?.email?.trim().toLowerCase()||"",input.lease_token);
+      return reply(result.retry?409:200,result);
+    }
     const {data:existing,error:lookupError}=await db.from(invoiceTable).select("*").eq("order_id",order.id).maybeSingle();
     if(lookupError)throw lookupError;
     if(input.action==="status"){
@@ -258,6 +331,9 @@ Deno.serve(async(req:Request)=>{
     if(claim.error)throw claim.error;
     if(!claim.data)return reply(409,{error:"Uma fatura já está sendo preparada. Aguarde e consulte novamente."});
     try{
+      const currentOrder=await db.from("orders").select("status").eq("id",order.id).single();
+      if(currentOrder.error)throw currentOrder.error;
+      if(currentOrder.data.status!=="awaiting_payment")return reply(409,{error:"O pedido não está mais aguardando pagamento."});
       let {data:row,error}=await db.from(invoiceTable).select("*").eq("order_id",order.id).single();
       if(error)throw error;
       if(cents(row.amount)!==total||row.recipient_email!==email)return reply(409,{error:"A fatura existente tem outro valor ou destinatário."});
