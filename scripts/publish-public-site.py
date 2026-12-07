@@ -76,6 +76,7 @@ def publish():
         write_config(updated)
         try:
             for path in ('/', '/quote.html', '/products/gildan-64000.html', '/es/', '/pt/',
+                         '/custom-t-shirts-orlando.html', '/custom-polos-orlando.html', '/winter-specials.html',
                          '/dtf-printing.html', '/pt/dtf-vs-screen-printing.html', '/es/dtf-shirt-care.html'):
                 with urlopen(Request(origin + path, headers={'Cache-Control': 'no-cache'}), timeout=15) as result:
                     if result.status != 200:
@@ -91,6 +92,18 @@ def publish():
                         continue
                     raise
                 raise RuntimeError(f'{source_origin} did not return the expected HTTPS redirect')
+            for source, destination in {
+                '/index.html': '/', '/es/index.html': '/es/', '/custom-t-shirts-orlando': '/custom-t-shirts-orlando.html',
+                '/custom-polos-orlando/': '/custom-polos-orlando.html', '/gallery': '/work.html',
+            }.items():
+                query = '?utm_source=oct-verification'
+                try:
+                    opener.open(origin + source + query, timeout=15).close()
+                except HTTPError as error:
+                    if error.code == 301 and error.headers.get('Location') == origin + destination + query:
+                        continue
+                    raise
+                raise RuntimeError(f'{source} did not permanently redirect to {destination}')
         except Exception:
             write_config(previous)
             raise

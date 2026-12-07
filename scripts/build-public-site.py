@@ -33,7 +33,8 @@ SOCIAL_PROFILES = [
     'https://wa.me/message/BKYBFEAJW4RJP1',
 ]
 VERSIONED = {'site.js', 'language.js', 'garment-catalog.js', 'gildan-64000.js', 'product-banner.js',
-             'site.css', 'home-reviews.css', 'home-reviews.js', 'dtf-page.css', 'locale-es.json', 'locale-pt.json', 'quote-site.js'}
+             'site.css', 'home-reviews.css', 'home-reviews.js', 'dtf-page.css', 'locale-es.json', 'locale-pt.json',
+             'quote-site.js', 'quote-checkout.js', 'quote-checkout.css'}
 ATTRS = {'alt', 'title', 'aria-label', 'aria-roledescription', 'aria-valuetext', 'placeholder'}
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -114,6 +115,8 @@ def rewrite_links(page, filename, lang, localized, revision):
                 continue
             path = link.path.lstrip('/')
             query = parse_qs(link.query, keep_blank_values=True)
+            if element.tag == 'a' and path == 'index.html':
+                path = canonical_path(path, lang).lstrip('/')
             if element.tag == 'a' and path == 'product.html':
                 product = query.get('id', [''])[0]
                 if product in PRODUCTS:
@@ -130,7 +133,7 @@ def rewrite_links(page, filename, lang, localized, revision):
                 query.pop('lang', None)
             if path.rsplit('/', 1)[-1] in VERSIONED:
                 query['v'] = [revision]
-            if path or value.startswith(ORIGIN):
+            if path or value.startswith(ORIGIN) or link.path in ('/', 'index.html', '/index.html'):
                 element.set(attribute, urlunsplit(('', '', '/' + path, urlencode(query, doseq=True), link.fragment)))
 
 

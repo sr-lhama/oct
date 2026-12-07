@@ -196,7 +196,10 @@
         if (!response.ok || !receipt.request_id) throw new Error(checkout?.error(receipt.code) || receipt.error || 'Please try again.');
         const processed=checkout?.handled(receipt,requestKey);
         requestKey = crypto.randomUUID();
-        if (!receipt.existing && !processed) window.octAnalytics?.lead('quote');
+        if (!receipt.existing) {
+          if (processed) window.octAnalytics?.orderSaved();
+          else if (receipt.request_id !== 'RECEIVED') window.octAnalytics?.lead('quote');
+        }
         quote.dispatchEvent(new CustomEvent('oct:quote-submitted'));
         if(processed)return;
         quote.reset();

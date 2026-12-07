@@ -157,6 +157,30 @@ function paymentLink(value:unknown): string|null {
 }
 
 type CheckoutRequest = { id:string; request_number:string; converted_estimate_id:string|null; checkout_method:"paypal"|"zelle"|null };
+
+async function purchaseDetails(db:any, orderId:string, financials:Pricing) {
+  try {
+    if (financials?.source !== "website_checkout") return null;
+    const {subtotal, tax, shipping, rush_fee} = financials;
+    if (subtotal === null || tax === null || shipping === null ||
+      [subtotal, tax, shipping, rush_fee].some(amount => !Number.isFinite(amount) || amount < 0)) return null;
+    const {data, error} = await db.from("order_items").select("product_name,quantity,unit_price").eq("order_id", orderId);
+    if (error || !data?.length) return null;
+    const items: {item_name:string; quantity:number; price:number}[] = [];
+    for (const item of data) {
+      const price = Number(item.unit_price);
+      if (!styles.has(item.product_name) || !Number.isInteger(item.quantity) || item.quantity < 1 ||
+        !Number.isFinite(price) || price <= 0) return null;
+      items.push({item_name:item.product_name, quantity:item.quantity, price});
+    }
+    if (rush_fee > 0) items.push({item_name:"Rush production", quantity:1, price:rush_fee});
+    if (round(items.reduce((value, item) => value + item.price * item.quantity, 0)) !== subtotal) return null;
+    return {value:subtotal, tax, shipping, items};
+  } catch {
+    return null;
+  }
+}
+
 export async function checkoutStatus(db:any,url:string,service:string,req:CheckoutRequest,finish:boolean){
   if(!req.checkout_method)return null;
   let orderId:string|null=null;
@@ -176,7 +200,8 @@ export async function checkoutStatus(db:any,url:string,service:string,req:Checko
   if(paymentError)throw paymentError;
   const record={order_number:order.order_number,total:Number(order.total),status:order.status,
     payment_method:req.checkout_method,paid:!!payment};
-  if(payment||order.status!=="awaiting_payment")return {...record,pending:false};
+  if(payment)return {...record,pending:false,purchase:await purchaseDetails(db,orderId,order.quote_review.financials)};
+  if(order.status!=="awaiting_payment")return {...record,pending:false};
   if(req.checkout_method==="zelle"){
     const settings=await checkoutSettings(db);
     return settings?.zelle_name&&settings.zelle_recipient?{...record,pending:false,zelle:{name:settings.zelle_name,recipient:settings.zelle_recipient}}:
@@ -194,7 +219,9 @@ export async function checkoutStatus(db:any,url:string,service:string,req:Checko
         body:JSON.stringify({action:"issue_checkout",order_id:orderId}),signal:AbortSignal.timeout(36000)});
       if(res.ok){
         const data=await res.json(),link=paymentLink(data.payment_url);
-        if(link||data.paid)return {...record,paid:data.paid===true,pending:false,payment_url:link};
+        if(data.paid===true)return {...record,paid:true,pending:false,payment_url:link,
+          purchase:await purchaseDetails(db,orderId,order.quote_review.financials)};
+        if(link)return {...record,pending:false,payment_url:link};
       }
     }catch{} // The existing invoice lease can be retried using the same order.
   }

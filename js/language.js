@@ -15,6 +15,9 @@
     || languages[0];
 
   document.documentElement.lang = selected.tag;
+  for (const offer of document.querySelectorAll('[data-oct-offer-until]')) {
+    offer.hidden = Date.now() >= Date.parse(offer.dataset.octOfferUntil);
+  }
   let translate = value => value;
   window.octLocale = {code: selected.code, tag: selected.tag, t: value => translate(value)};
   const topBar = document.querySelector('.benefitbar .inner') || document.querySelector('.header .header-actions');
@@ -118,11 +121,36 @@
     const pageReferrer = referrer ? referrer.origin + referrer.pathname : '';
     window.gtag('config',measurementId,{send_page_view:false,page_location:pageLocation,page_referrer:pageReferrer,allow_google_signals:false,allow_ad_personalization_signals:false});
     window.gtag('event','page_view',{send_to:measurementId,page_location:pageLocation,language:selected.tag});
+    function record(name, parameters = {}) {
+      if (choice !== 'all') return false;
+      window.gtag('event', name, {send_to: measurementId, page_location: pageLocation, ...parameters});
+      return true;
+    }
+    const reportedPurchases = new Set();
     window.octAnalytics = {
       lead(kind) {
-        if (choice === 'all' && (kind === 'quote' || kind === 'contact')) {
-          window.gtag('event','generate_lead',{send_to:measurementId,form_name:kind,page_location:pageLocation});
-        }
+        if (kind === 'quote' || kind === 'contact') record('generate_lead', {form_name: kind});
+      },
+      beginCheckout(subtotal, product, quantity) {
+        if (!Number.isFinite(subtotal) || !Number.isInteger(quantity) || quantity < 12) return false;
+        return record('begin_checkout', {currency: 'USD', value: subtotal,
+          items: [{item_name: product, quantity, price: subtotal / quantity}]});
+      },
+      quoteDetails() {
+        return record('quote_details_started');
+      },
+      orderSaved() {
+        record('website_order_saved');
+      },
+      purchase(orderNumber, purchase) {
+        if (typeof orderNumber !== 'string' || !/^OCT-[A-Z0-9-]{1,45}$/i.test(orderNumber)
+          || !Number.isFinite(purchase?.value) || purchase.value <= 0 || !purchase.items?.length
+          || reportedPurchases.has(orderNumber)) return;
+        const key = 'oct-ga-purchase:' + orderNumber;
+        try { if (sessionStorage.getItem(key)) return; } catch {}
+        if (!record('purchase', {transaction_id: orderNumber, currency: 'USD', ...purchase})) return;
+        reportedPurchases.add(orderNumber);
+        try { sessionStorage.setItem(key, '1'); } catch {}
       }
     };
     document.addEventListener('click', event => {
@@ -131,7 +159,14 @@
       const destination = new URL(link.href, document.baseURI);
       const channel = destination.protocol === 'tel:' ? 'phone'
         : ['wa.me', 'api.whatsapp.com', 'www.whatsapp.com'].includes(destination.hostname) ? 'whatsapp' : '';
-      if (channel) window.gtag('event', channel + '_click', {send_to:measurementId,page_location:pageLocation});
+      if (channel) record(channel + '_click');
+      if (destination.origin !== url.origin) return;
+      const placement = link.dataset.octCta || 'navigation';
+      if (/\/(?:es\/|pt\/)?quote\.html$/.test(destination.pathname) && destination.pathname !== url.pathname) {
+        record('quote_click', {link_placement: placement});
+      } else if (/\/(?:es\/|pt\/)?winter-specials\.html$/.test(destination.pathname) && placement === 'home_winter') {
+        record('winter_specials_click');
+      }
     });
     const tag = document.createElement('script');
     tag.async = true;
@@ -174,6 +209,7 @@
     if (!button || !validChoice(button.dataset.choice)) return;
     choice = button.dataset.choice;
     applyAnalyticsConsent();
+    if (choice === 'all') document.dispatchEvent(new Event('oct:analytics-consent'));
     try {
       localStorage.setItem(consentKey, JSON.stringify({choice, expires: Date.now() + consentLifetime}));
     } catch {}

@@ -22,6 +22,15 @@ RewriteCond %{QUERY_STRING} (?:^|&)lang=es(?:&|$)
 RewriteRule ^(?:index\.html)?$ /es/ [R=301,L,NE]
 RewriteCond %{QUERY_STRING} (?:^|&)lang=pt(?:&|$)
 RewriteRule ^(?:index\.html)?$ /pt/ [R=301,L,NE]
+
+# Old commercial URLs still receive search traffic. Redirect directly to the landing page.
+RewriteCond %{THE_REQUEST} \s/+index\.html[?\s] [NC]
+RewriteRule ^index\.html$ / [R=301,L,NE]
+RewriteCond %{THE_REQUEST} \s/+(?:es|pt)/index\.html[?\s] [NC]
+RewriteRule ^(es|pt)/index\.html$ /$1/ [R=301,L,NE]
+RewriteRule ^((?:(?:es|pt)/)?)(custom-t-shirts-orlando|custom-polos-orlando|business-uniforms-orlando|restaurant-uniforms-orlando|services|contact)/?$ /$1$2.html [R=301,L,NE]
+RewriteRule ^((?:(?:es|pt)/)?)gallery/?$ /$1work.html [R=301,L,NE]
+
 RewriteCond %{QUERY_STRING} (?:^|&)lang=es(?:&|$)
 RewriteCond %{DOCUMENT_ROOT}/es/$1 -f
 RewriteRule ^([a-z0-9-]+\.html)$ /es/$1 [R=301,L,NE]

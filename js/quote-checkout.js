@@ -7,7 +7,7 @@
     new URLSearchParams(location.search).get("lang") || document.documentElement.lang || "en").slice(0, 2);
   const translations = {
     en: {
-      design:"Design your T-shirts", checkout:"Contact & delivery", next:"Continue to checkout", nextSmall:"Continue",
+      design:"Customize your apparel", checkout:"Contact & delivery", next:"Continue to contact & delivery", nextSmall:"Continue", quoteReady:"Request pricing on the next step",
       quote:"Request my quote", pay:"Place order & pay", bank:"Place order with Zelle", option:"Estimated subtotal",
       select:"Choose a shirt, color, print placement and 12 or more pieces.", fit:"Some sizes need a valid quantity.",
       artwork:"Add a PNG or JPG for each print side to order online. You can send your project for a quote without it.",
@@ -30,7 +30,7 @@
       optionalShipping:"Shipping, applicable tax and rush options are calculated at checkout.",
     },
     pt: {
-      design:"Monte suas camisetas", checkout:"Contato e entrega", next:"Avançar para pagamento", nextSmall:"Avançar",
+      design:"Personalize suas peças", checkout:"Contato e entrega", next:"Avançar para contato e entrega", nextSmall:"Avançar", quoteReady:"Peça o orçamento na próxima etapa",
       quote:"Solicitar orçamento", pay:"Fazer pedido e pagar", bank:"Fazer pedido com Zelle", option:"Subtotal estimado",
       select:"Escolha o modelo, a cor, a posição da estampa e pelo menos 12 peças.", fit:"Confira as quantidades por tamanho.",
       artwork:"Adicione uma arte PNG ou JPG para cada lado estampado para comprar on-line. Você também pode pedir um orçamento.",
@@ -53,7 +53,7 @@
       optionalShipping:"Frete, imposto aplicável e urgência são calculados no checkout.",
     },
     es: {
-      design:"Diseña tus camisetas", checkout:"Contacto y entrega", next:"Continuar al pago", nextSmall:"Continuar",
+      design:"Personaliza tus prendas", checkout:"Contacto y entrega", next:"Continuar a contacto y entrega", nextSmall:"Continuar", quoteReady:"Pide el presupuesto en el siguiente paso",
       quote:"Pedir presupuesto", pay:"Hacer pedido y pagar", bank:"Hacer pedido con Zelle", option:"Subtotal estimado",
       select:"Elige modelo, color, ubicación y al menos 12 prendas.", fit:"Revisa las cantidades de cada talla.",
       artwork:"Adjunta una imagen PNG o JPG para cada lado impreso para comprar en línea. También puedes pedir un presupuesto.",
@@ -89,9 +89,10 @@
   const checkoutKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const names = ["shipping_street","shipping_unit","shipping_city","shipping_state","shipping_zip"];
   let step = 1, advanced = false, price, taxContext, contextKey, contextTimer, contextRevision = 0, contextAbort, pending;
+  const trackedSteps = new Set();
   let busy = false, needsFileReview = false;
   let paymentUnavailable = false, loadedOrder = false, checkingPayment = false, preparingFor = null;
-  let paymentTab;
+  let paymentTab, purchaseReceipt;
   const value = name => form.elements[name]?.value.trim() ?? "";
   const validAddress = () => names.filter(name=>name!=="shipping_unit").every(name=>value(name)) &&
     /^\d{5}(?:-\d{4})?$/.test(value("shipping_zip"));
@@ -99,6 +100,7 @@
   const quantity = () => [...form.elements].filter(el=>!el.disabled&&el.name?.startsWith("size-"))
     .reduce((sum,el)=>sum+Number(el.value || "0"),0);
   const printSides = () => ["front","back"].filter(side=>value(side)&&value(side)!=="None");
+  const designComplete = () => Boolean(value("product") && value("color") && printSides().length && quantity() >= 12);
   function hasArtwork() {
     return !needsFileReview && value("artwork_option")==="ready" && printSides().length > 0 &&
       printSides().every(side=>["image/png","image/jpeg"].includes(form.elements[side+"Artwork"].files[0]?.type));
@@ -136,9 +138,13 @@
       note.textContent = valid?t.confirm:needsFileReview?t.fileReview:!standardProject()?t.project:!hasArtwork()?t.artwork:
         shipping&&!validAddress()?t.address:taxContext?.loading||taxContext?.enabled?t.checking:t.review;
     }
-    mobile.hidden = step!==1 || !integerPrice(price?.apparel);
+    const hasPrice = integerPrice(price?.apparel);
+    mobile.hidden = step !== 1 || (!hasPrice && !designComplete());
     document.body.classList.toggle("oct-quote-with-mobile-price",!mobile.hidden);
-    if(!mobile.hidden) byId("octMobilePrice").textContent=money.format(price.apparel);
+    if (!mobile.hidden) {
+      byId("octMobilePriceLabel").textContent = hasPrice ? t.option : t.quoteReady;
+      byId("octMobilePrice").textContent = hasPrice ? money.format(price.apparel) : "";
+    }
   }
   function estimateTax() {
     if(step!==2)return;
@@ -186,11 +192,19 @@
     draw();
     if(focus)(next===1?byId("estimate-start"):byId("octCheckoutTitle")).focus();
   }
+  function trackContactStep() {
+    const canOrder = standardProject() && hasArtwork() && integerPrice(price?.apparel);
+    const kind = canOrder ? "checkout" : "quote";
+    if (trackedSteps.has(kind)) return;
+    const tracked = canOrder ? window.octAnalytics?.beginCheckout(price.apparel, value("product"), quantity())
+      : window.octAnalytics?.quoteDetails();
+    if (tracked) trackedSteps.add(kind);
+  }
   function advance() {
     if (step===2) return;
     const message=byId("octDesignMessage");
     const amount=quantity();
-    if(!value("product")||!value("color")||!printSides().length||amount<12){
+    if(!designComplete()){
       message.textContent=t.select;
       message.scrollIntoView({block:"nearest"});
       return;
@@ -201,7 +215,7 @@
     }
     message.textContent="";
     advanced=true;
-    window.gtag?.("event","begin_checkout",{currency:"USD",...(integerPrice(price?.apparel)?{value:price.apparel}:{})});
+    trackContactStep();
     setStep(2);
   }
   function savePending(requestKey) {
@@ -266,6 +280,8 @@
       }catch{}
     }
     retry.hidden=record.paid||closed;
+    purchaseReceipt = record.paid === true && !closed ? record : null;
+    if (purchaseReceipt) window.octAnalytics?.purchase(record.order_number, record.purchase);
     if(focus)byId("octPaymentTitle").focus();
   }
   async function resume(requestKey, finish=false, focus=false) {
@@ -307,7 +323,7 @@
     document.querySelector("[data-oct-checkout-layout]").hidden=false;
     document.querySelector(".oct-quote-progress").hidden=false;
     form.reset();
-    advanced=false;
+    advanced=false;purchaseReceipt=null;trackedSteps.clear();
     setStep(1);
   };
   retry.textContent=t.check;
@@ -334,6 +350,10 @@
   }
   document.addEventListener("visibilitychange",()=>{
     if(document.visibilityState==="visible"&&loadedOrder&&pending&&!retry.hidden)void resume(pending);
+  });
+  document.addEventListener("oct:analytics-consent",()=>{
+    if (purchaseReceipt) window.octAnalytics?.purchase(purchaseReceipt.order_number, purchaseReceipt.purchase);
+    else if (step === 2 && !loadedOrder) trackContactStep();
   });
   addEventListener("pageshow",event=>{if(event.persisted&&pending)resume(pending);});
   window.octCheckout={
@@ -369,6 +389,6 @@
       if(code==="CHECKOUT_UNAVAILABLE"){paymentUnavailable=true;draw();return t.review;}
       return "";
     },
-    reset(){advanced=false;needsFileReview=false;paymentUnavailable=false;setStep(1);},
+    reset(){advanced=false;trackedSteps.clear();needsFileReview=false;paymentUnavailable=false;setStep(1);},
   };
 })();
