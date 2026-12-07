@@ -168,10 +168,12 @@
     img.addEventListener("error", showName, {once:true});
     if (img.complete && !img.naturalWidth) showName();
   }
-  for (const clear of document.querySelectorAll("[data-brand-clear]")) clear.addEventListener("click",() => {
+  back.addEventListener("click",() => {
     if (!selected) return;
+    const tile = tiles.find(button => button.dataset.brand === selected);
     select("",true);
-    if (clear === back) document.getElementById("apparel-brands-title").scrollIntoView({block:"start"});
+    tile?.focus({preventScroll:true});
+    document.getElementById("apparel-brands").scrollIntoView({block:"start"});
   });
   query.addEventListener("input",render);
   more.addEventListener("click",appendPage);
