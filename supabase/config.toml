@@ -3,3 +3,7 @@ project_id = "orlando-custom-tees"
 [functions.oct-llama-whatsapp]
 # Meta uses its webhook signature. Operator replies use a Supabase user JWT and admin RLS.
 verify_jwt = false
+
+[functions.oct-public-catalog]
+# The storefront reads a public projection of S&S apparel styles.
+verify_jwt = false

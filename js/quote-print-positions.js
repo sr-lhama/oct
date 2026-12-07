@@ -78,7 +78,7 @@
   const dimensions = ({ inches }) => inches.join(' × ') + ' in';
 
   const capPositions = { front: { name: 'Cap front' }, back: { name: 'Cap back' } };
-  const isCap = product => product === 'Flexfit 110M5' || product === 'Custom Cap';
+  const isCap = product => product === 'Flexfit 110M5' || /^Custom Cap(?:: |$)/.test(product);
   const isCapPosition = position => position === capPositions.front || position === capPositions.back;
 
   function setup(form) {

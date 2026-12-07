@@ -549,6 +549,66 @@
     if(activeScreen==='chat'&&document.activeElement===input)transcript.scrollTop=transcript.scrollHeight;
    }else{unlockPage();panel.removeAttribute('aria-modal');root.classList.remove('oct-llama-expanded','oct-llama-keyboard');}
   }
+  const compactLauncher=Boolean(document.querySelector('[data-quote-form], [data-contact-form]'));
+  root.classList.toggle('oct-llama-compact',compactLauncher);
+  root.hidden=true;
+  let launcherRevealed=false,revealedAt=0,entranceSoundPlayed=false,entranceSoundPending=false;
+  const initialScroll=window.scrollY;
+  const scrollKeys=new Set(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' ']);
+  let scrollIntent=false;
+
+  function playEntranceChime() {
+   if(compactLauncher||entranceSoundPlayed||entranceSoundPending||!launcherRevealed||
+      document.hidden||!panel.hidden||performance.now()-revealedAt>6000)return;
+   try{
+    const ctx=context();if(!ctx)return;
+    const ready=ctx.state==='running'?Promise.resolve():shortWait(ctx.resume(),700);
+    entranceSoundPending=true;
+    ready.then(()=>{
+     if(ctx.state!=='running'||entranceSoundPlayed||document.hidden||!panel.hidden)return;
+     const notes=[{pitch:587.33,delay:0},{pitch:880,delay:.075}];
+     const when=ctx.currentTime+.012;
+     for(const {pitch,delay} of notes){
+      const oscillator=ctx.createOscillator(),gain=ctx.createGain(),start=when+delay;
+      oscillator.type='sine';oscillator.frequency.value=pitch;
+      gain.gain.setValueAtTime(.001,start);
+      gain.gain.exponentialRampToValueAtTime(.075,start+.018);
+      gain.gain.exponentialRampToValueAtTime(.001,start+.16);
+      oscillator.connect(gain);gain.connect(ctx.destination);
+      oscillator.start(start);oscillator.stop(start+.17);
+     }
+     entranceSoundPlayed=true;
+    }).catch(()=>{}).finally(()=>{entranceSoundPending=false;});
+   }catch{}
+  }
+
+  function detectScrollIntent() {
+   if(!launcherRevealed){scrollIntent=true;revealLauncher();}
+  }
+  function revealLauncher() {
+   if(launcherRevealed||!scrollIntent||Math.abs(window.scrollY-initialScroll)<64)return;
+   launcherRevealed=true;revealedAt=performance.now();root.hidden=false;
+   window.removeEventListener('scroll',revealLauncher);
+   window.removeEventListener('wheel',detectScrollIntent);
+   window.removeEventListener('touchmove',detectScrollIntent);
+   resumeMascot();
+   playEntranceChime();
+  }
+  window.addEventListener('scroll',revealLauncher,{passive:true});
+  window.addEventListener('wheel',detectScrollIntent,{passive:true});
+  window.addEventListener('touchmove',detectScrollIntent,{passive:true});
+  window.addEventListener('pointerdown',event=>{
+   if(event.clientX>=document.documentElement.clientWidth)detectScrollIntent();
+  },{passive:true});
+  function activateEntranceSound(event) {
+   if(event.type==='keydown'&&scrollKeys.has(event.key)&&
+      !event.target?.closest?.('input,textarea,select,button,[contenteditable]'))detectScrollIntent();
+   if(compactLauncher||entranceSoundPlayed||!event.isTrusted)return;
+   if(launcherRevealed)playEntranceChime();
+   else try{context()?.resume().catch(()=>{});}catch{}
+  }
+  document.addEventListener('pointerup',activateEntranceSound,{passive:true});
+  document.addEventListener('keydown',activateEntranceSound);
   // Transparent WebP scenes: one entrance per session, then a quiet seated loop.
   const animBase='/assets/images/sr-lhama-',animPoster=animBase+'seated-v1.webp',animIntro=animBase+'entrance-v1.webp',animIdle=animBase+'idle-v1.webp';
   const animImg=el('img','oct-llama-animated-mascot');animImg.alt='';animImg.decoding='async';animImg.width=512;animImg.height=288;animImg.setAttribute('aria-hidden','true');launcher.append(animImg);
@@ -565,12 +625,11 @@
    animImg.onerror=()=>{if(animMode!==mode)return;if(mode!=='poster'){rememberEntrance();setMascot('poster');}else{animEnabled=false;animLoaded=false;launcher.classList.remove('oct-llama-character-ready','oct-llama-character-intro');animToggle.hidden=true;}};
    animImg.src=mode==='intro'?animIntro:mode==='idle'?animIdle:animPoster;
   }
-  function pauseMascot(){if(animMode==='intro')rememberEntrance();setMascot('poster');animControls();}
-  function resumeMascot(){if(launcher.hidden||document.hidden||animPaused||noMotion()){pauseMascot();return;}setMascot(animSeen?'idle':'intro');animControls();}
+  function pauseMascot(){if(compactLauncher||!launcherRevealed)return;if(animMode==='intro')rememberEntrance();setMascot('poster');animControls();}
+  function resumeMascot(){if(compactLauncher||!launcherRevealed)return;if(launcher.hidden||document.hidden||animPaused||noMotion()){pauseMascot();return;}setMascot(animSeen?'idle':'intro');animControls();}
   animToggle.onclick=()=>{animPaused=!animPaused;try{sessionStorage.setItem('oct-llama-animation-paused',animPaused?'1':'0')}catch{};if(animPaused)pauseMascot();else resumeMascot();animControls();};
   reduceMotion.addEventListener?.('change',()=>resumeMascot());
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseMascot();else resumeMascot();});
-  if(typeof requestIdleCallback==='function')requestIdleCallback(()=>resumeMascot(),{timeout:1400});else setTimeout(resumeMascot,750);
   function closeChat(){callStop();input.blur();panel.hidden=true;launcher.hidden=false;resumeMascot();launcher.setAttribute('aria-expanded','false');root.classList.remove('oct-llama-expanded','oct-llama-keyboard','oct-llama-visible');panel.removeAttribute('aria-modal');unlockPage();(returnFocus||launcher).focus({preventScroll:true});}
   launcher.onclick=()=>{prepareAudio();returnFocus=launcher;panel.hidden=false;launcher.hidden=true;pauseMascot();root.classList.add('oct-llama-visible');launcher.setAttribute('aria-expanded','true');showScreen('home');updateViewport();read();close.focus({preventScroll:true});};
   close.onclick=closeChat;panel.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const target=new URL(a.href,location.href);if(target.pathname===location.pathname&&target.search===location.search&&target.hash){closeChat();}});panel.addEventListener('keydown',e=>{if(e.key==='Escape')closeChat();if(e.key==='Tab'&&mobile.matches){const f=[...panel.querySelectorAll('a[href],button,textarea')].filter(x=>!x.disabled&&!x.closest('[hidden]')&&x.getClientRects().length);if(f.length&&e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus();}else if(f.length&&!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus();}}});

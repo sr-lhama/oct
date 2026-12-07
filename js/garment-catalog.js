@@ -126,9 +126,10 @@
       const through4XL = new Set(['TT11L', 'TT21']);
 
       function updateSizeFields(model) {
+        const isCap = model === '110M5' || window.octQuotePositions?.isCap(productField.value);
         for (const field of sizeFields) {
           const size = field.name.slice(5);
-          const disabled = model === '110M5' ? size !== 'One Size'
+          const disabled = isCap ? size !== 'One Size'
             : size === 'One Size' || (size === '6XL' && !extendedSizes.has(model))
               || (size === '5XL' && through4XL.has(model));
           field.disabled = disabled;

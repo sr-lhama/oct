@@ -265,7 +265,7 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
   box-shadow: 0 6px 32px #091a3538;
 }
 .oct-cookie-copy { flex: 1 1 390px; }
-.oct-cookie-copy h2 { margin: 0 0 4px; font-size: 17px; }
+.oct-cookie-notice .oct-cookie-copy h2 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.015em; }
 .oct-cookie-copy p { margin: 0 0 4px; font-size: 14px; }
 .oct-cookie-copy a { color: #174b72; text-decoration: underline; font-size: 13px; }
 .oct-cookie-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -459,3 +459,14 @@ body .benefitbar .inner { width: min(1460px, calc(100% - 56px)); }
   .oct-sales-examples figcaption{padding:9px 10px;font-size:.84rem}
   .oct-winter-callout .btn{font-size:.84rem}
 }
+
+.oct-llama-widget[hidden]{display:none!important}
+.oct-llama-compact .oct-llama-launcher{
+  display:grid;place-items:center;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;
+  border-color:#c9dceb;background:#fff;box-shadow:0 4px 16px #10274922
+}
+.oct-llama-compact .oct-llama-launch-bubble{
+  width:40px;height:40px;border-radius:50%;background:#163957;box-shadow:none
+}
+.oct-llama-compact .oct-llama-launch-mascot,.oct-llama-compact .oct-llama-launch-copy{display:none}
+.oct-llama-compact .oct-llama-launcher:hover .oct-llama-launch-bubble{background:#0a527a}
