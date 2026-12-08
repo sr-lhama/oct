@@ -202,6 +202,7 @@ def base_product(page, slug, catalog, specs):
 def build(output, revision):
     pages = {path.name for path in ROOT.glob('*.html')} | set(GUIDES) | {winter_campaign.PAGE}
     home = parse(ROOT / 'index.html')
+    snow_until = home.xpath('string(//*[@aria-labelledby="winter-callout-title"]/@data-oct-offer-until)')
     localized = pages - PRIVATE | {'products/' + slug + '.html' for slug in PRODUCTS}
     routes = pages | localized
     catalog = {record['model']: record for record in json.loads(
@@ -259,6 +260,12 @@ def build(output, revision):
                     head.find('title').text = PRODUCTS[slug][1] + ' | ' + suffix + ' | Orlando Custom Tees'
             format_page(page, filename, lang)
             rewrite_links(page, filename, lang, localized, revision)
+            if snow_until and filename not in PRIVATE | {'quote.html', 'privacy.html', 'terms.html'}:
+                etree.SubElement(head, 'script', {
+                    'src': '/js/winter-snow.js?' + urlencode({'v': revision}),
+                    'defer': '',
+                    'data-oct-snow-until': snow_until,
+                })
 
             url = ORIGIN + canonical_path(filename, lang)
             for element in head.xpath('link[@rel="canonical" or @hreflang]'):
@@ -360,7 +367,7 @@ def build(output, revision):
     for guide in BLOG.values():
         name = guide['slug'] + '.webp'
         copy2(ROOT / 'assets' / 'blog' / name, blog_dir / name)
-    for relative in ('css/home-reviews.css', 'js/home-reviews.js'):
+    for relative in ('css/home-reviews.css', 'js/home-reviews.js', 'js/winter-snow.js'):
         target = output / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(ROOT / relative, target)

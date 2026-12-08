@@ -29,24 +29,6 @@
 .oct-reference-home .oct-winter-callout h2 { color: #fff; font-size: clamp(1.45rem, 3vw, 2.3rem); }
 .oct-reference-home .oct-winter-callout p { margin-top: 8px; color: #e8f4ff; font-size: clamp(.84rem, 1.3vw, 1.04rem); }
 .oct-reference-home .oct-winter-callout .btn { min-height: 46px; background: #fff; }
-.oct-winter-snow {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  opacity: .62;
-  mask-image: linear-gradient(100deg, transparent, #000 45%);
-  background-image:
-    radial-gradient(circle at 13% 15%, #e0f3ff 0 1.6px, transparent 2.6px),
-    radial-gradient(circle at 67% 50%, #e0f3ff 0 1px, transparent 2px),
-    radial-gradient(circle at 81% 12%, #fff 0 2px, transparent 3px),
-    radial-gradient(circle at 35% 63%, #d4edff 0 2.5px, transparent 3.5px);
-  background-size: 103px 113px, 169px 181px, 221px 237px, 289px 313px;
-  animation: oct-winter-snowfall 28s linear infinite;
-}
-@keyframes oct-winter-snowfall {
-  to { background-position: 103px 113px, 169px 181px, 221px 237px, 289px 313px; }
-}
 
 .oct-reference-home .section.oct-home-printing { padding-block: clamp(48px, 7vw, 94px); }
 .oct-reference-home .feature-row:has(.oct-dtf-demo) {
@@ -129,7 +111,4 @@
 @media (max-width: 620px) {
   .oct-reference-home .feature-row:has(.oct-dtf-demo) { grid-template-columns: minmax(0, 1fr); }
   .oct-reference-home #industries .industry-card { aspect-ratio: auto; min-height: 165px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .oct-winter-snow { animation: none; }
 }
