@@ -77,6 +77,78 @@
     },
   };
   const t=translations[lang]||translations.en;
+  const phone = form.elements.phone;
+  const phoneTranslations = {
+    pt: {
+      selectedCountryAriaLabel: "Alterar o país do telefone. Selecionado: ${countryName} (${dialCode})",
+      noCountrySelected: "Selecionar o país do telefone",
+      countryListAriaLabel: "Lista de países",
+      searchPlaceholder: "Buscar país ou código",
+      clearSearchAriaLabel: "Limpar busca",
+      closeCountrySelectorAriaLabel: "Fechar",
+      searchEmptyState: "Nenhum país encontrado",
+      searchSummaryAria: count => `${count} países encontrados`,
+    },
+    es: {
+      selectedCountryAriaLabel: "Cambiar el país del teléfono. Seleccionado: ${countryName} (${dialCode})",
+      noCountrySelected: "Seleccionar el país del teléfono",
+      countryListAriaLabel: "Lista de países",
+      searchPlaceholder: "Buscar país o código",
+      clearSearchAriaLabel: "Borrar búsqueda",
+      closeCountrySelectorAriaLabel: "Cerrar",
+      searchEmptyState: "No se encontraron países",
+      searchSummaryAria: count => `${count} países encontrados`,
+    },
+  };
+  const phoneInput = window.intlTelInput?.(phone, {
+    initialCountry: "us",
+    separateDialCode: true,
+    strictMode: false,
+    placeholderNumberPolicy: "AGGRESSIVE",
+    customPlaceholder: (example, country) => country?.dialCode === "1" ? "(407) 555-0123" : example,
+    countryNameLocale: lang,
+    uiTranslations: phoneTranslations[lang] || {},
+  });
+
+  if (phoneInput) {
+    function formatLocalPhone() {
+      if (phoneInput.getSelectedCountry()?.dialCode !== "1" || !/^[0-9().\s-]+$/.test(phone.value)) return;
+      const digits = phone.value.replace(/\D/g, "");
+      const hasPrefix = digits.length === 11 && digits.startsWith("1");
+      const number = hasPrefix ? digits.slice(1) : digits;
+      if (number.length > 10) return;
+      const areaCode = number.slice(0, 3);
+      const lineNumber = number.slice(3, 6);
+      const lastDigits = number.slice(6);
+      const formatted = lineNumber ? `(${areaCode}) ${lineNumber}${lastDigits ? "-" + lastDigits : ""}` : areaCode;
+      if (phone.value === formatted) return;
+      const digitsBeforeCaret = phone.value.slice(0, phone.selectionStart).replace(/\D/g, "").length - Number(hasPrefix);
+      phone.value = formatted;
+      if (document.activeElement !== phone) return;
+      let caret = 0, digitsSeen = 0;
+      while (caret < formatted.length && digitsSeen < digitsBeforeCaret) {
+        if (/\d/.test(formatted[caret])) digitsSeen++;
+        caret++;
+      }
+      phone.setSelectionRange(caret, caret);
+    }
+
+    phone.addEventListener("input", formatLocalPhone);
+    phone.addEventListener("change", formatLocalPhone);
+    form.addEventListener("formdata", event => {
+      const number = event.formData.get("phone")?.trim();
+      const dialCode = phoneInput.getSelectedCountry()?.dialCode;
+      if (!number || !dialCode || number.startsWith("+")) return;
+      const international = dialCode === "1" ? `+1 ${number}` : phoneInput.getNumber("INTERNATIONAL");
+      event.formData.set("phone", international.startsWith("+") ? international : `+${dialCode} ${number}`);
+    });
+    form.addEventListener("reset", () => queueMicrotask(() => {
+      phoneInput.setSelectedCountry("us");
+      formatLocalPhone();
+    }));
+    formatLocalPhone();
+  }
+
   const money = new Intl.NumberFormat(lang === "pt" ? "pt-BR" : lang === "es" ? "es-US" : "en-US",
     { style:"currency", currency:"USD" });
   const availableStyles = new Set(["Gildan 64000 Softstyle","Next Level 6210 CVC","Team 365 TT11 Performance","Team 365 TT11L Long Sleeve"]);

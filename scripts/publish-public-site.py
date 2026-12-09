@@ -45,6 +45,7 @@ def publish():
     origin = 'https://orlandocustomtees.com'
     files = {Path(name): SOURCE / name for name in STATIC}
     files.update({file.relative_to(SOURCE): file for file in (SOURCE / 'assets/apparel-brands').iterdir() if file.is_file()})
+    files.update({file.relative_to(SOURCE): file for file in (SOURCE / 'assets/vendor/intl-tel-input').rglob('*') if file.is_file()})
     files.update({file.relative_to(BUILD): file for file in BUILD.rglob('*') if file.is_file()})
     config_marker = (SOURCE / 'scripts/public-site.htaccess').read_bytes()
     with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:

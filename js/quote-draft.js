@@ -28,6 +28,8 @@
   const valid=d=>d&&d.version===1&&Number.isFinite(d.savedAt)&&Date.now()-d.savedAt<=TTL&&d.savedAt<=Date.now()+60000&&d.fields&&typeof d.fields==='object';
   function snapshot(){
     const values={};for(const name of fields){const el=form.elements[name];if(el&&typeof el.value==='string')values[name]=el.disabled?'':el.value.slice(0,4000);}
+    const phoneInput=window.intlTelInput?.getInstance(form.elements.phone);
+    if(phoneInput)values.phone_country=phoneInput.getSelectedCountry()?.iso2||'';
     const files={};let total=0;
     for(const name of fileNames){const f=form.elements[name]?.files?.[0];if(!f||form.elements[name].disabled)continue;
       if(!/\.(png|jpe?g|pdf)$/i.test(f.name))throw Error('FILES');
@@ -48,7 +50,14 @@
       if(!valid(record)){await erase();record=null;display();say(t.discarded);return;}
       const v=record.fields;let missing=false;
       // Contact, product and delivery first; catalogue and placement listeners rebuild dependent controls.
-      for(const name of ['name','company','email','phone','notes'])assign(name,v[name]||'');
+      for(const name of ['name','company','email','notes'])assign(name,v[name]||'');
+      const phone=form.elements.phone,phoneInput=window.intlTelInput?.getInstance(phone);
+      if(phoneInput) {
+        if(/^[a-z]{2}$/.test(v.phone_country))phoneInput.setSelectedCountry(v.phone_country);
+        phoneInput.setNumber(v.phone||'');
+      } else {
+        assign('phone',v.phone||'');
+      }
       const product=form.elements.product;
       if(v.product&&![...product.options].some(o=>o.value===v.product))product.add(new Option(v.product,v.product));
       if(!assign('product',v.product||'','change')&&v.product)missing=true;

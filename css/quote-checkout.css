@@ -6,7 +6,9 @@
 .oct-quote-progress button:disabled{opacity:.57}
 #octDesignStep,#octCheckoutStep{display:grid;gap:16px;min-width:0}
 #octDesignStep[hidden],#octCheckoutStep[hidden],.oct-payment-receipt[hidden],#octDesignActions[hidden],#octCheckoutActions[hidden],#octPaymentOptions[hidden],#octZelleOption[hidden],#octPreviewConsent[hidden],#octMobileQuote[hidden]{display:none!important}
-#octCheckoutStep{border:0;padding:0;margin:0}
+#octCheckoutStep{border:0;padding:0;margin:0;grid-template-columns:minmax(0,1fr)}
+#octCheckoutStep .field{min-width:0}
+#octCheckoutStep .oct-rush-toggle{white-space:normal}
 #octDesignStep .form-heading,#octCheckoutStep .form-heading{margin:0}
 #octDesignStep .form-hint{margin:-6px 0 0;line-height:1.55;max-width:62ch}
 .oct-quote-subheading{font-size:1rem;margin:5px 0 0}
@@ -49,6 +51,47 @@
 #estimate-start,#octCheckoutTitle{scroll-margin-top:110px}
 
 #octDesignStep .oct-garment-row{align-items:end}
+.oct-quote-control{
+  position:relative;
+  min-width:0;
+  --oct-field-inset:40px;
+  --iti-border-color:#cadce9;
+  --iti-hover-color:#edf6fc;
+}
+.oct-quote-field-icon{
+  position:absolute;
+  z-index:2;
+  top:15px;
+  left:14px;
+  width:18px;
+  height:18px;
+  fill:none;
+  stroke:#48647f;
+  stroke-width:1.65;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  pointer-events:none;
+}
+.field .oct-quote-control > :is(input,select,textarea),
+.field .oct-quote-control .iti__tel-input{
+  padding-left:var(--oct-field-inset);
+  border-color:#cadce9;
+  background:#fff;
+  font:inherit;
+  font-size:16px;
+  line-height:1.35;
+}
+.field .oct-quote-control > select{padding-right:30px}
+.oct-quote-control > :is(input,select,textarea):focus,
+.oct-quote-control .iti__tel-input:focus{
+  border-color:#2586aa;
+  outline:2px solid #2586aa;
+  outline-offset:1px;
+}
+.oct-quote-control--phone .iti{display:block}
+.oct-quote-control--phone .iti__selected-country-primary{padding-left:38px}
+.oct-quote-control--phone .iti__selected-country{cursor:pointer}
+.oct-quote-control--phone .iti__selected-country:focus-visible{outline:2px solid #2586aa;outline-offset:-2px;border-radius:9px}
 .oct-garment-brand[hidden]{display:none!important}
 .oct-garment-brand{
   display:grid;place-items:center;justify-self:start;width:min(100%,188px);height:64px;margin:0;
