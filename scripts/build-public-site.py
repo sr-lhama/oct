@@ -34,7 +34,7 @@ SOCIAL_PROFILES = [
 ]
 VERSIONED = {'site.js', 'language.js', 'garment-catalog.js', 'gildan-64000.js', 'product-banner.js',
              'site.css', 'home-reviews.css', 'home-reviews.js', 'dtf-page.css', 'locale-es.json', 'locale-pt.json',
-             'quote-site.js', 'quote-checkout.js', 'quote-checkout.css', 'quote-print-positions.js',
+             'quote-site.js', 'quote-draft.js', 'quote-checkout.js', 'quote-checkout.css', 'quote-print-positions.js',
              'apparel-brands.js', 'apparel-brands.css'}
 ATTRS = {'alt', 'title', 'aria-label', 'aria-roledescription', 'aria-valuetext', 'placeholder'}
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +87,8 @@ def translate_page(page, lookup):
             continue
         if element.tag == 'option' and 'value' not in element.attrib and element.text:
             element.set('value', element.text)
+        if element.tag == 'optgroup' and 'label' in element.attrib:
+            element.set('label', preserve_space(element.get('label')))
         element.text = preserve_space(element.text)
         for child in element:
             child.tail = preserve_space(child.tail)

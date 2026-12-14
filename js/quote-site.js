@@ -67,7 +67,20 @@
   }
   const quote=document.querySelector('[data-quote-form]');
   if(quote){
-    const params=new URLSearchParams(location.search);if(params.has('product')){const sel=quote.querySelector('[name="product"]');if(sel){const wanted=params.get('product');const match=Array.from(sel.options).find(o=>o.value===wanted);if(match)sel.value=wanted;else{const op=document.createElement('option');op.value=wanted;op.textContent=wanted;op.selected=true;sel.append(op);}}}
+    const params = new URLSearchParams(location.search);
+    const product = quote.elements.product;
+    const retiredProducts = new Set([
+      'custom hoodie', 'custom cap', 'work uniforms', 'team workwear', 'not sure / need a recommendation',
+    ]);
+    window.octEnsureQuoteProductOption = name => {
+      if (typeof name !== 'string' || !name.trim() || retiredProducts.has(name.trim().toLowerCase())) return false;
+      if (![...product.options].some(option => option.value === name)) {
+        product.add(new Option(name, name));
+      }
+      return true;
+    };
+    const requestedProduct = params.get('product');
+    if (window.octEnsureQuoteProductOption(requestedProduct)) product.value = requestedProduct;
     const manufacturer=quote.querySelector('#octGarmentBrand');
     if (manufacturer) {
       const logo=manufacturer.querySelector('img');
@@ -81,7 +94,6 @@
         [/^yupoong\b/i, 'Yupoong', 'yupoong.webp'],
         [/^valucap\b/i, 'Valucap', 'valucap.webp'],
       ];
-      const product=quote.elements.product;
       function showManufacturer() {
         const model=product.value.trim().replace(/^custom cap:\s*/i, '');
         const brand=brands.find(([prefix]) => prefix.test(model));

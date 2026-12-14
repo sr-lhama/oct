@@ -58,9 +58,9 @@
       } else {
         assign('phone',v.phone||'');
       }
-      const product=form.elements.product;
-      if(v.product&&![...product.options].some(o=>o.value===v.product))product.add(new Option(v.product,v.product));
-      if(!assign('product',v.product||'','change')&&v.product)missing=true;
+      const savedProduct = window.octEnsureQuoteProductOption(v.product) ? v.product : '';
+      if (v.product && !savedProduct) missing = true;
+      assign('product', savedProduct, 'change');
       form.dispatchEvent(new CustomEvent('oct:restore-color',{detail:{color:v.color||''}}));
       if(v.color&&form.elements.color.value!==v.color)missing=true;
       for(const name of ['front','back'])if(!assign(name,v[name]||'None','change')){assign(name,'None','change');missing=true;}
