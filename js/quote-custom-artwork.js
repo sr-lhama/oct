@@ -68,9 +68,10 @@
   pickerRoot.querySelector('[data-standard-checkout]').textContent = ({
     en:'Use the standard quote form',pt:'Usar o formulário padrão',es:'Usar el formulario estándar',
   })[lang];
-  const round = value => Math.floor(value * 100) / 100;
+  const round = value => Math.floor(value * 100 + 1e-8) / 100;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const isSleeve = name => name.endsWith('-sleeve');
+  const isGildan18500 = () => model?.brand === 'gildan' && model.model === '18500';
 
   // Coordinates in the fitted photograph, taken from the marked front, back and sleeve references.
   const shirtFrontMask = {left:.260, top:.177, width:.482, height:.718};
@@ -80,10 +81,37 @@
   const modeledLongSleeveMask = {left:.686, top:.424, width:.095, height:.130};
   const angledSleeveMask = {left:.704, top:.405, width:.110, height:.115};
   const angledHoodieSleeveMask = {left:.802, top:.422, width:.087, height:.135};
+  const hoodieFrontMask = {left:.253, top:.229, width:.516, height:.646};
+  const hoodieBackMask = {left:.262, top:.254, width:.461, height:.642};
+  const hoodieSleeveMask = {
+    left:.750, top:.235, width:.193, height:.634,
+    // Each row gives the inside of the marked sleeve silhouette at that height.
+    rows: [
+      [0, .535, .555], [.063, .500, .566], [.102, .445, .580], [.141, .380, .635],
+      [.191, .270, .689], [.240, .175, .715], [.289, .095, .728], [.349, .041, .817],
+      [.395, .018, .852], [.454, .041, .864], [.516, .069, .905], [.582, .094, .946],
+      [.651, .121, .974], [.721, .148, .974], [.790, .229, .974], [.849, .229, .974],
+      [.902, .229, .932], [.944, .229, .878], [.974, .270, .839], [.990, .337, .755],
+      [1, .375, .487],
+    ],
+  };
+  const hoodieDirectSleeveMask = {
+    left:.431, top:.174, width:.206, height:.722,
+    rows: [
+      [0, .492, .614], [.028, .455, .797], [.066, .401, .891], [.122, .290, .945],
+      [.168, .135, .973], [.221, .054, .993], [.297, .020, .980], [.381, .020, .966],
+      [.496, .047, .905], [.602, .060, .824], [.711, .081, .750], [.804, .094, .669],
+      [.890, .101, .609], [.956, .108, .554], [.990, .122, .534], [1, .135, .493],
+    ],
+  };
 
   function candidatesForView(currentSide) {
     if (!color) return [];
-    if (isSleeve(currentSide)) return [color.directSideImage, color.sideImage, color.onModelSideImage];
+    if (isSleeve(currentSide)) {
+      return isGildan18500()
+        ? [color.sideImage, color.directSideImage, color.onModelSideImage]
+        : [color.directSideImage, color.sideImage, color.onModelSideImage];
+    }
     if (currentSide === 'back') return [color.backImage];
     return [color.frontImage, model?.image];
   }
@@ -91,10 +119,12 @@
     return candidatesForView(currentSide).map(safePhoto).find(src => src && !failedPhotos.has(src)) || '';
   }
   function sleeveMaskForPhoto(src) {
+    if (isGildan18500() && src && src === safePhoto(color?.directSideImage)) return hoodieDirectSleeveMask;
     if (src && src === safePhoto(color?.onModelSideImage)) {
       return typeOf(model) === 'long' || model?.printKind === 'sweatshirt' ? modeledLongSleeveMask : modeledShortSleeveMask;
     }
     if (src && src === safePhoto(color?.sideImage) && src !== safePhoto(color?.directSideImage)) {
+      if (isGildan18500()) return hoodieSleeveMask;
       return model?.printKind === 'sweatshirt' ? angledHoodieSleeveMask : angledSleeveMask;
     }
     return sleeveMask;
@@ -105,7 +135,8 @@
     const maxWidth = sleeve || cap ? 4 : 12;
     const maxHeight = cap ? 2 : sleeve ? 4 : 12;
     const shirt = model?.printKind === 'shirt';
-    if (!sleeve && !shirt) {
+    const hoodie = isGildan18500();
+    if (!sleeve && !shirt && !hoodie) {
       return {
         width:maxWidth, height:maxHeight, maxWidth, maxHeight,
         left:cap ? .29 : .25, top:cap ? .36 : .25, w:cap ? .42 : .5, h:cap ? .24 : .5,
@@ -113,11 +144,14 @@
     }
 
     const src = photoForView(currentSide);
-    const template = sleeve ? sleeveMaskForPhoto(src) : currentSide === 'back' ? shirtBackMask : shirtFrontMask;
+    const bodyMasks = hoodie ? {front:hoodieFrontMask, back:hoodieBackMask} : {front:shirtFrontMask, back:shirtBackMask};
+    const template = sleeve ? sleeveMaskForPhoto(src) : bodyMasks[currentSide];
     const aspect = photoAspects.get(src) || .8;
     const fitWidth = Math.min(1, aspect);
     const fitHeight = Math.min(1, 1 / aspect);
-    const left = currentSide === 'right-sleeve' ? 1 - template.left - template.width : template.left;
+    const right = currentSide === 'right-sleeve';
+    const left = right ? 1 - template.left - template.width : template.left;
+    const rows = right ? template.rows?.map(([y, start, end]) => [y, 1 - end, 1 - start]) : template.rows;
     const w = template.width * fitWidth;
     const h = template.height * fitHeight;
     const maskAspect = w / h;
@@ -125,7 +159,9 @@
     // Per-artwork size limits still use the existing quote dimensions.
     const width = Math.max(maxWidth, maxHeight * maskAspect);
     return {
-      width, height:width / maskAspect, maxWidth, maxHeight,
+      width, height:width / maskAspect, maxWidth,
+      maxHeight:rows ? Math.min(22, round(width / maskAspect)) : maxHeight,
+      rows,
       left:(1 - fitWidth) / 2 + left * fitWidth,
       top:(1 - fitHeight) / 2 + template.top * fitHeight, w, h,
     };
@@ -176,10 +212,53 @@
   function currentSizes() {
     return Object.fromEntries([...quantities.querySelectorAll('input')].map(input => [input.name.slice(5), input.value]));
   }
+  function sleeveEdgesAt(rows, y) {
+    const next = rows.findIndex(row => row[0] >= y);
+    if (next <= 0) return rows[next === 0 ? 0 : rows.length - 1].slice(1);
+    const [startY, startLeft, startRight] = rows[next - 1];
+    const [endY, endLeft, endRight] = rows[next];
+    const distance = (y - startY) / (endY - startY);
+    return [startLeft + (endLeft - startLeft) * distance, startRight + (endRight - startRight) * distance];
+  }
+  function sleevePlacement(area, w, h, x, y) {
+    const topLimit = h / 2, bottomLimit = 1 - h / 2;
+    if (topLimit > bottomLimit) return null;
+    function placeAt(center) {
+      const top = center - h / 2;
+      const bottom = center + h / 2;
+      const [topLeft, topRight] = sleeveEdgesAt(area.rows, top);
+      const [bottomLeft, bottomRight] = sleeveEdgesAt(area.rows, bottom);
+      let left = Math.max(topLeft, bottomLeft), right = Math.min(topRight, bottomRight);
+      for (const [rowY, rowLeft, rowRight] of area.rows) {
+        if (rowY > top && rowY < bottom) {
+          left = Math.max(left, rowLeft);
+          right = Math.min(right, rowRight);
+        }
+      }
+      if (right - left < w) return null;
+      return {x:clamp(x, left + w / 2, right - w / 2), y:center};
+    }
+    const requested = placeAt(clamp(y, topLimit, bottomLimit));
+    if (requested) return requested;
+    let closest = null, closestDistance = Infinity;
+    // Nearby rows keep an image on the fabric when the shoulder or cuff is too narrow.
+    for (let i = 0; i <= 96; i++) {
+      const candidate = placeAt(topLimit + (bottomLimit - topLimit) * i / 96);
+      if (!candidate) continue;
+      const distance = ((candidate.x - x) * area.w) ** 2 + ((candidate.y - y) * area.h) ** 2;
+      if (distance < closestDistance) {
+        closest = candidate;
+        closestDistance = distance;
+      }
+    }
+    return closest;
+  }
   function artworkBounds(layer) {
     const area = workingArea(layer.side);
     const w = layer.width / area.width, h = layer.height / area.height;
-    return {w,h,x:clamp(layer.x, w / 2, 1 - w / 2),y:clamp(layer.y, h / 2, 1 - h / 2)};
+    const shaped = area.rows && sleevePlacement(area, w, h, layer.x, layer.y);
+    return {w,h,x:shaped ? shaped.x : clamp(layer.x, w / 2, 1 - w / 2),
+      y:shaped ? shaped.y : clamp(layer.y, h / 2, 1 - h / 2)};
   }
   function updateArtworkPosition(layer, image) {
     const {w,h,x,y} = artworkBounds(layer);
@@ -195,10 +274,39 @@
     const minimum = Math.max(.25, .25 * layer.ratio);
     const maximum = Math.min(area.width, area.maxWidth, Math.min(area.height, area.maxHeight) * layer.ratio);
     if (minimum > maximum) return false;
-    layer.width = round(clamp(width, minimum, maximum));
-    layer.height = round(layer.width / layer.ratio);
-    layer.height = Math.max(.25, layer.height);
+    const heightFor = size => Math.max(.25, round(size / layer.ratio));
+    let nextWidth = round(clamp(width, minimum, maximum));
+    if (area.rows) {
+      const fits = size => sleevePlacement(area, size / area.width, heightFor(size) / area.height, layer.x, layer.y);
+      if (!fits(nextWidth)) {
+        let low = Math.ceil(minimum * 100), high = Math.floor(nextWidth * 100);
+        if (low > high || !fits(low / 100)) return false;
+        while (low < high) {
+          const trial = Math.ceil((low + high) / 2);
+          if (fits(trial / 100)) low = trial;
+          else high = trial - 1;
+        }
+        nextWidth = low / 100;
+      }
+    }
+    layer.width = nextWidth;
+    layer.height = heightFor(nextWidth);
     return true;
+  }
+  function drawMaskOutline(rows) {
+    mask.toggleAttribute('data-contour', Boolean(rows));
+    if (!rows) return;
+    const points = rows.map(([y,left]) => [left,y])
+      .concat(rows.slice().reverse().map(([y,,right]) => [right,y]));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    const shape = document.createElementNS(svg.namespaceURI, 'polygon');
+    shape.setAttribute('points', points.map(([x,y]) => (x*100)+','+(y*100)).join(' '));
+    shape.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.append(shape);
+    mask.append(svg);
   }
   function showCanvas() {
     surface.hidden = !color;
@@ -232,6 +340,7 @@
     const area = workingArea(side);
     Object.assign(mask.style, {left:area.left*100+'%',top:area.top*100+'%',width:area.w*100+'%',height:area.h*100+'%'});
     mask.replaceChildren();
+    drawMaskOutline(area.rows);
     for (const layer of layers.filter(layer => layer.side === side)) {
       const frame = document.createElement('div');
       frame.className = 'oct-custom-image-layer';
@@ -254,7 +363,7 @@
 
       const mark = () => {
         picked = layer;
-        for (const other of mask.children) other.classList.toggle('is-selected', other === frame);
+        for (const other of mask.querySelectorAll('.oct-custom-image-layer')) other.classList.toggle('is-selected', other === frame);
       };
       const paint = () => {
         updateArtworkPosition(layer, frame);
@@ -392,6 +501,9 @@
   function selectColor(code) {
     const previous = currentSizes();
     color = availableColors.find(item => item.code === code);
+    if (isGildan18500()) {
+      for (const layer of layers) restrictSize(layer, layer.width);
+    }
     form.elements.color.value = color?.name || '';
     if (color) editorTitle.textContent = picker.summarize(model, color);
     picker.showColors(availableColors, color);
@@ -452,7 +564,7 @@
     layers.forEach((layer, index) => data.set('customArtwork' + index, layer.file, layer.file.name));
   }
   function draft() {
-    return {styleId:model?.id,colorCode:color?.code,sizes:currentSizes(),artwork:layers.map(layer => ({
+    return {styleId:model?.id,colorCode:color?.code,maskVersion:2,sizes:currentSizes(),artwork:layers.map(layer => ({
       file: layer.file, side:layer.side, width:layer.width, ratio:layer.ratio, x:layer.x, y:layer.y,
     }))};
   }
@@ -465,6 +577,20 @@
     for (const art of saved.artwork.slice(0,4)) {
       if (!(art.file instanceof Blob) || !availableSides.includes(art.side)) continue;
       const layer = {...art,url:URL.createObjectURL(art.file)};
+      if (isGildan18500() && !saved.maskVersion) {
+        const area = workingArea(layer.side);
+        const oldSleeveMask = photoForView(layer.side) === safePhoto(color.directSideImage) ? sleeveMask : angledHoodieSleeveMask;
+        const legacy = area.rows ? {
+          left:layer.side === 'right-sleeve' ? 1 - oldSleeveMask.left - oldSleeveMask.width : oldSleeveMask.left,
+          top:oldSleeveMask.top, w:oldSleeveMask.width, h:oldSleeveMask.height,
+        } : isSleeve(layer.side) ? null : {left:.25, top:.25, w:.5, h:.5};
+        if (legacy) {
+          const aspect = area.rows ? photoAspects.get(photoForView(layer.side)) || .8 : 1;
+          const fitW = Math.min(1, aspect), fitH = Math.min(1, 1 / aspect);
+          layer.x = ((1-fitW)/2 + (legacy.left + layer.x * legacy.w)*fitW - area.left) / area.w;
+          layer.y = ((1-fitH)/2 + (legacy.top + layer.y * legacy.h)*fitH - area.top) / area.h;
+        }
+      }
       if (restrictSize(layer, layer.width)) layers.push(layer);
       else URL.revokeObjectURL(layer.url);
     }

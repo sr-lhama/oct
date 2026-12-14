@@ -286,3 +286,11 @@ body:has([data-oct-custom-quote]:not([data-oct-design-editing]) #octDesignStep:n
   .oct-picker-brand img { height:36px; }
   .oct-picker-brands { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+
+.oct-custom-mask[data-contour] { border:0; background:none; box-shadow:none; }
+.oct-custom-mask[data-contour] > svg {
+  position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none;
+}
+.oct-custom-mask[data-contour] > svg polygon {
+  fill:#19b9dd22; stroke:#07799c; stroke-width:2; stroke-dasharray:5 4;
+}
