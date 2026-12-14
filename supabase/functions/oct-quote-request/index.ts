@@ -40,16 +40,18 @@ async function octSendEmail(to:string[],subject:string,html:string){
   return {sent:true};
  }catch(e){console.error("Resend email failed",e);return {sent:false,reason:"Mail provider unreachable"}}
 }
-async function octSendNewQuoteMail(input:{id:string;num:string;name:string;email:string;phone:string;company:string;product:string;color:string;qty:number;sizes:Record<string,number>;front:string;back:string;delivery:string;address:string;notes:string;files:string[];pricing?:any;production?:{mode:string;date:string|null;days:number|null;fee:number}}){
+async function octSendNewQuoteMail(input:{id:string;num:string;name:string;email:string;phone:string;company:string;product:string;color:string;qty:number;sizes:Record<string,number>;front:string;back:string;delivery:string;address:string;notes:string;files:string[];layoutSummary?:string;pricing?:any;production?:{mode:string;date:string|null;days:number|null;fee:number}}){
  const rows:[string,unknown][]=[
   ["Reference",input.num],["Garment",input.product],["Garment color",input.color],["Quantity",input.qty],
   ["Sizes",Object.entries(input.sizes).filter(([,v])=>v>0).map(([k,v])=>k+": "+v).join(" / ")],
-  ["Front printing",input.front],["Back printing",input.back],
+  ...(input.layoutSummary?[["Artwork dimensions",input.layoutSummary.replaceAll("\n"," · ")] as [string,unknown]]:
+   [["Front printing",input.front],["Back printing",input.back]] as [string,unknown][]),
   ["Delivery",input.delivery==="shipping"?"Shipping":"Local pickup"],
   ...(input.production?[["Production",input.production.mode==="rush"?"Rush · "+input.production.days+" working day(s)":input.production.mode==="manual"?"Team will confirm lead time":"Standard · 10 working days"] as [string,unknown],["Estimated production completion (not shipping)",input.production.date||"To be confirmed"] as [string,unknown],...(input.production.mode==="rush"?[["Rush fee (per order)","$"+input.production.fee.toFixed(2)] as [string,unknown]]:[])]:[]),
   ...(input.delivery==="shipping"?[["Shipping address",input.address] as [string,unknown]]:[]),
   ...(input.pricing?[["Estimated apparel subtotal",input.pricing.apparel_subtotal===null?"Team will confirm":money(input.pricing.apparel_subtotal)],["Custom artwork",money(input.pricing.artwork_fee)],["Rush fee",money(input.pricing.rush_fee)],["Estimated sales tax (reference)",input.pricing.tax===null?"Team will confirm":money(input.pricing.tax)],["Estimated shipping",input.pricing.shipping===null?"Team will confirm":money(input.pricing.shipping)],["Estimated total",input.pricing.total===null?"Team will confirm":money(input.pricing.total)]] as [string,unknown][]:[]),
-  ["Original artwork",input.files.map(f=>f==="frontArtwork"?"Front artwork":"Back artwork").join(" and ")||"No uploaded files"]
+  ["Original artwork",input.layoutSummary?input.files.length+" artwork file"+(input.files.length===1?"":"s"):
+   input.files.map(f=>f==="frontArtwork"?"Front artwork":"Back artwork").join(" and ")||"No uploaded files"]
  ];
  const customerHtml=quoteWelcome(input.name,input.num,octRows(rows));
  const adminHtml=octEmailWrap("NEW WEBSITE REQUEST · STAFF NOTICE","New custom apparel request",input.num+" · staff action needed",
@@ -265,8 +267,9 @@ Deno.serve(async(req:Request)=>{
  const id=crypto.randomUUID(),num="OCT-Q-"+new Date().toISOString().slice(2,10).replaceAll("-","")+"-"+id.slice(0,6).toUpperCase();
  const uploaded:Record<string,string>={};const paths:string[]=[];
  try{
-  for(const [fieldName,file] of attachments){
-   const path="incoming/"+id+"/"+crypto.randomUUID()+"-"+safeFilename(file.name);
+  for(const [index,[fieldName,file]] of attachments.entries()){
+   const label=layout?"artwork-"+(index+1)+"-"+layout.prints[index].side+"-":"";
+   const path="incoming/"+id+"/"+crypto.randomUUID()+"-"+label+safeFilename(file.name);
    const {error}=await db.storage.from("order-artworks").upload(path,file,{upsert:false,contentType:file.type});
    if(error)throw new Error("Artwork upload failed");
    uploaded[fieldName]=path;paths.push(path);
@@ -317,7 +320,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(error)throw new Error("Unable to save quote request");
   paths.length=0;
-  const mail=await octSendNewQuoteMail({id,num,name,email,phone,company:data.company||"",product,color:data.color,qty,sizes,front:data.front_print,back:data.back_print,delivery:data.delivery,address:data.shipping_address||"",notes:data.notes,files:Object.keys(uploaded),production,pricing});
+  const mail=await octSendNewQuoteMail({id,num,name,email,phone,company:data.company||"",product,color:data.color,qty,sizes,front:data.front_print,back:data.back_print,delivery:data.delivery,address:data.shipping_address||"",notes:data.notes,files:Object.keys(uploaded),layoutSummary,production,pricing});
   const updates:Record<string,string>={};
   if(mail.customer.sent)updates.customer_receipt_sent_at=new Date().toISOString();
   if(mail.admin.sent)updates.admin_notice_sent_at=new Date().toISOString();
