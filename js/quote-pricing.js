@@ -227,6 +227,17 @@ const OCTProduction=(()=>{
   volumeDialog.addEventListener('click',e=>{if(e.target===volumeDialog)volumeDialog.close()});
   let revision=0,active=null,timer=null,lastKey='',lastStatus='';
   function selections(){
+    if (window.octCustomArtwork?.active()) {
+      const payload = window.octCustomArtwork.snapshot();
+      const qty = payload.items.reduce((total, row) => total + row.qty, 0);
+      let error = '';
+      if (!payload.styleId || !payload.colorCode) error = t.select;
+      else if (payload.items.some(row => !Number.isInteger(row.qty) || row.qty < 1) || qty < 12 || qty > 500) error = t.qty;
+      else if (!payload.prints.length) error = ({en:'Add artwork to see your price.',pt:'Adicione uma arte para ver o preço.',es:'Agrega un diseño para ver el precio.'})[lang] || t.print;
+      // Dragging existing artwork does not change the cost of any transfer.
+      const key = JSON.stringify([payload.styleId, payload.colorCode, payload.items, payload.prints.map(p => [p.side,p.width,p.height])]);
+      return { payload, qty, error, key };
+    }
     const product=form.elements.product?.value,style=styles[product],color=form.elements.color?.value?.trim();
     const front=form.elements.front?.value||'None',back=form.elements.back?.value||'None';
     const items=sizes.map(size=>({size,qty:Number(form.elements['size-'+size]?.value||0),disabled:form.elements['size-'+size]?.disabled})).filter(i=>!i.disabled&&i.qty!==0).map(({size,qty})=>({size,qty}));
@@ -275,18 +286,20 @@ const OCTProduction=(()=>{
   const shippingAnonKey="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhlbXVnem9yeHNtem11dWlpZGd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTc2NDAsImV4cCI6MjExMDMzMzY0MH0.o0eJH0PI8UuEri7V4NAsSfy6eN1w3WMu8iu8wUEyuWo";
   function scheduleShipping(force=false){
     const info=selections(),zipValue=form.elements.shipping_zip?.value.trim()||'',zip=/^\d{5}(?:-\d{4})?$/.test(zipValue)?zipValue.slice(0,5):'',selected=shippingSelected();
-    const key=JSON.stringify([selected,zipValue,info.payload.style,info.payload.color,info.payload.items]);
+    const { style, styleId, color, colorCode, items } = info.payload;
+    const garment = styleId ? {styleId,colorCode,items} : {style,color,items};
+    const key=JSON.stringify([selected,zipValue,garment]);
     if(!force&&key===shipKey)return;
     shipKey=key;const seq=++shipRevision;clearTimeout(shipTimer);shipController?.abort();shipController=null;shipEstimate=null;renderTotals();
     if(!selected){shippingMessage('');return;}
     if(!zip){shippingMessage(st.zip);return;}
-    if(info.qty>100||(!info.payload.style&&form.elements.product?.value)){shippingMessage(st.manual);return;}
-    if(!info.payload.style||!info.payload.color||info.qty<12||info.payload.items.some(i=>!Number.isInteger(i.qty)||i.qty<1)){shippingMessage(st.choose);return;}
+    if(info.qty>100||(!style&&!styleId&&form.elements.product?.value)){shippingMessage(st.manual);return;}
+    if((!(styleId&&colorCode)&&!(style&&color))||info.qty<12||items.some(i=>!Number.isInteger(i.qty)||i.qty<1)){shippingMessage(st.choose);return;}
     shippingMessage(st.loading);
     shipTimer=setTimeout(async()=>{
       const ctl=new AbortController();shipController=ctl;const timeout=setTimeout(()=>ctl.abort(),40000);
       try{
-        const res=await fetch('https://xemugzorxsmzmuuiidgu.supabase.co/functions/v1/oct-public-shipping',{method:'POST',headers:{'Content-Type':'application/json',apikey:shippingAnonKey,Authorization:'Bearer '+shippingAnonKey},body:JSON.stringify({style:info.payload.style,color:info.payload.color,items:info.payload.items,zip}),signal:ctl.signal});
+        const res=await fetch('https://xemugzorxsmzmuuiidgu.supabase.co/functions/v1/oct-public-shipping',{method:'POST',headers:{'Content-Type':'application/json',apikey:shippingAnonKey,Authorization:'Bearer '+shippingAnonKey},body:JSON.stringify({...garment,zip}),signal:ctl.signal});
         const data=await res.json();if(seq!==shipRevision)return;
         if(!res.ok){shippingMessage(data.error==='MANUAL_QUOTE'?st.manual:st.unavailable,data.error!=='MANUAL_QUOTE');return;}
         if(data.currency!=='USD'||data.service!=='USPS Ground Advantage'||data.destinationZIPCode!==zip||data.quantity!==info.qty||!Number.isFinite(data.amount)||data.amount<=0||!Number.isInteger(data.packages)||data.packages<1||data.estimated!==true){shippingMessage(st.unavailable,true);return;}
@@ -301,6 +314,7 @@ const OCTProduction=(()=>{
   form.addEventListener('change',e=>{if(e.target.name==='artwork_option')renderTotals();if(relevant(e))schedule();if(relevant(e)||e.target.name==='shipping_zip'||e.target.name==='delivery')scheduleShipping();});
   form.addEventListener('oct:colorchange',()=>{schedule();scheduleShipping()});
   form.addEventListener('oct:artwork-state',()=>{schedule();scheduleShipping()});
+  form.addEventListener('oct:custom-quote-change',()=>{schedule();scheduleShipping()});
   form.addEventListener('oct:restore-production',e=>{
     const saved=e.detail||{};
     rushOn=saved.mode==='rush'&&currentQty()<=100;

@@ -102,3 +102,44 @@
   #octDesignStep .oct-garment-row:has(.oct-garment-brand:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(86px,27%);gap:10px}
   .oct-garment-brand{height:50px;padding:4px 6px}
 }
+
+[data-oct-custom-quote] :is(.oct-color-section,.oct-placements,#print-placement-guide,#artwork-files,label[for="artwork_option"]) {
+  display: none;
+}
+[data-oct-custom-quote] #artwork_option, [data-oct-custom-quote] #artwork_option + small { display:none; }
+.oct-custom-controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.oct-custom-controls select { flex:1 1 120px; min-width:0; }
+.oct-custom-upload { position:relative; cursor:pointer; white-space:nowrap; }
+.oct-custom-upload:has(:disabled) { opacity:.55; cursor:default; }
+.oct-custom-upload input { position:absolute; inset:0; width:100%; opacity:0; cursor:inherit; }
+.oct-custom-upload:focus-within { outline:2px solid #2586aa; outline-offset:2px; }
+#oct-custom-artwork [role="status"]:empty { display:none; }
+.oct-custom-canvas {
+  position:relative; width:min(100%, 480px); margin:12px auto; aspect-ratio:1;
+  background:#f1f6fa; border:1px solid #dce8f0; border-radius:14px; overflow:hidden;
+}
+.oct-custom-canvas > img { width:100%; height:100%; object-fit:contain; }
+.oct-custom-mask {
+  position:absolute; border:2px dashed #07799c; background:#19b9dd22;
+  box-shadow:0 0 0 100vmax #10284628; touch-action:none;
+}
+.oct-custom-mask > img {
+  position:absolute; transform:translate(-50%,-50%); object-fit:contain;
+  cursor:grab; touch-action:none; user-select:none;
+}
+.oct-custom-mask > img:is(.is-selected,:focus-visible) { outline:1px solid #07799c; }
+.oct-custom-mask > img:active { cursor:grabbing; }
+.oct-custom-layer {
+  display:grid; grid-template-columns:minmax(105px, 1.2fr) minmax(68px, .7fr) minmax(68px,.7fr) auto;
+  gap:8px; align-items:end; margin-block:10px; padding:12px;
+  border:1px solid #d5e4ee; border-radius:12px;
+}
+.oct-custom-layer strong { grid-column:1/-1; overflow-wrap:anywhere; font-size:.9rem; }
+.oct-custom-layer label { font-size:.8rem; }
+.oct-custom-layer :is(input,select) { width:100%; min-width:0; font-size:16px; }
+.oct-custom-sizes { grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); }
+@media (max-width:480px) {
+  .oct-custom-layer { grid-template-columns:1fr 1fr; }
+  .oct-custom-layer select, .oct-custom-layer button { grid-column:1/-1; }
+  .oct-custom-controls { align-items:stretch; }
+}

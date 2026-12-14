@@ -35,7 +35,7 @@ SOCIAL_PROFILES = [
 VERSIONED = {'site.js', 'language.js', 'garment-catalog.js', 'gildan-64000.js', 'product-banner.js',
              'site.css', 'home-reviews.css', 'home-reviews.js', 'dtf-page.css', 'locale-es.json', 'locale-pt.json',
              'quote-site.js', 'quote-draft.js', 'quote-checkout.js', 'quote-checkout.css', 'quote-print-positions.js',
-             'apparel-brands.js', 'apparel-brands.css'}
+             'apparel-brands.js', 'apparel-brands.css', 'quote-custom-artwork.js'}
 ATTRS = {'alt', 'title', 'aria-label', 'aria-roledescription', 'aria-valuetext', 'placeholder'}
 ROOT = Path(__file__).resolve().parents[1]
 

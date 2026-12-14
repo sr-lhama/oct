@@ -1,3 +1,4 @@
+import { customSelection, getQuoteStyle, printableSide, type Selection } from "../_shared/custom-quote.ts";
 import { OCTProduction } from "./production-calendar.js";
 import { customerEmail, quoteWelcome } from "./customer-email.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
@@ -62,11 +63,16 @@ async function octSendNewQuoteMail(input:{id:string;num:string;name:string;email
 const garmentStyles:Record<string,string>={"Gildan 64000 Softstyle":"64000","Next Level 6210 CVC":"6210","Team 365 TT11 Performance":"TT11","Team 365 TT11L Long Sleeve":"TT11L","Team 365 TT21 Polo":"TT21"};
 const round=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 const money=(v:number)=>"$"+v.toFixed(2);
-async function websitePricing(url:string,form:FormData,product:string,sizes:Record<string,number>,qty:number,shipping:boolean,rush:number){
+async function websitePricing(url:string,form:FormData,product:string,sizes:Record<string,number>,qty:number,shipping:boolean,rush:number,layout:Selection|null){
  const style=garmentStyles[product],color=field(form,"color",100),items=Object.entries(sizes).filter(([,qty])=>qty>0).map(([size,qty])=>({size,qty})),zip=field(form,"shipping_zip",10).slice(0,5);
  const anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
  async function call(name:string,payload:unknown){try{const r=await fetch(url+"/functions/v1/"+name,{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://orlandocustomtees.com",apikey:anon,Authorization:"Bearer "+anon},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});return r.ok?await r.json():null}catch{return null}}
- const [p,sh]=await Promise.all([style&&qty<=500?call("oct-public-pricing",{style,color,items,front:field(form,"front",80),back:field(form,"back",80)}):null,shipping&&style&&qty<=100?call("oct-public-shipping",{style,color,items,zip}):null]);
+ const selected = layout ? {styleId:layout.styleId,colorCode:layout.colorCode,items:layout.items} : {style,color,items};
+ const prints = layout ? {prints:layout.prints} : {front:field(form,"front",80),back:field(form,"back",80)};
+ const [p,sh] = await Promise.all([
+  (layout||style)&&qty<=500 ? call("oct-public-pricing",{...selected,...prints}) : null,
+  shipping&&(layout||style)&&qty<=100 ? call("oct-public-shipping",{...selected,zip}) : null,
+ ]);
  const valid=p?.currency==="USD"&&p.quantity===qty&&Number.isFinite(p.unitPrice)&&p.unitPrice>0&&Math.abs(p.subtotal-p.unitPrice*qty)<.011;
  const ship=shipping?(sh?.currency==="USD"&&sh.quantity===qty&&sh.destinationZIPCode===zip&&Number.isFinite(sh.amount)&&sh.amount>0?round(sh.amount):null):0;
  const artwork=field(form,"artwork_option",16)==="create"?25:0;
@@ -143,13 +149,23 @@ Deno.serve(async(req:Request)=>{
  if(!["on","true","1"].includes(field(form,"consent",8)))return response(400,{error:"Consent is required"},origin);
  const name=field(form,"name",120),email=field(form,"email",190).toLowerCase(),phone=field(form,"phone",35),product=field(form,"product",120);
  if(!name||!validEmail(email)||!product)return response(400,{error:"Complete all required contact and product fields"},origin);
- const sizes:Record<string,number>={};let qty=0;
- const standardSizes = ["XS","S","M","L","XL","2XL","3XL","4XL"];
- for(const size of [...standardSizes,"5XL","6XL","One Size"]){
-  const raw=field(form,"size-"+size,8);const n=Number(raw||0);
-  if(!Number.isInteger(n)||n<0||n>1000)return response(400,{error:"Invalid size quantities"},origin);
-  if(n > 0 || standardSizes.includes(size)) sizes[size]=n;
-  qty+=n;
+ let layout:Selection|null=null;
+ const layoutField=form.get("custom_quote");
+ if(layoutField!==null){
+  if(typeof layoutField!=="string"||layoutField.length>6000)return response(400,{error:"Invalid artwork layout"},origin);
+  try{layout=customSelection(JSON.parse(layoutField))}catch{return response(400,{error:"Invalid garment, sizes or artwork dimensions"},origin)}
+ }
+ const sizes:Record<string,number>=Object.create(null);let qty=0;
+ if(layout){
+  for(const item of layout.items){sizes[item.size]=item.qty;qty+=item.qty;}
+ }else{
+  const standardSizes = ["XS","S","M","L","XL","2XL","3XL","4XL"];
+  for(const size of [...standardSizes,"5XL","6XL","One Size"]){
+   const raw=field(form,"size-"+size,8);const n=Number(raw||0);
+   if(!Number.isInteger(n)||n<0||n>1000)return response(400,{error:"Invalid size quantities"},origin);
+   if(n > 0 || standardSizes.includes(size)) sizes[size]=n;
+   qty+=n;
+  }
  }
  if(qty<12||qty>5000)return response(400,{error:"The order requires at least 12 pieces"},origin);
  const requestedMode=field(form,"production_mode",16),requestedDate=field(form,"need_by",12);
@@ -170,17 +186,18 @@ Deno.serve(async(req:Request)=>{
   }
  }
  if(!field(form,"color",100))return response(400,{error:"Select a garment color."},origin);
- if(field(form,"front",80)==="None"&&field(form,"back",80)==="None")return response(400,{error:"Choose at least one print position."},origin);
+ if(!layout&&field(form,"front",80)==="None"&&field(form,"back",80)==="None")return response(400,{error:"Choose at least one print position."},origin);
  const attachments:[string,File][]=[];
- for(const fieldName of ["frontArtwork","backArtwork"]){
+ for(const fieldName of layout ? layout.prints.map((_,i)=>"customArtwork"+i) : ["frontArtwork","backArtwork"]){
   const v=form.get(fieldName);
   if(v instanceof File&&v.size>0){
    if(!["image/png","image/jpeg","application/pdf"].includes(v.type))return response(400,{error:"Artwork must be PNG, JPEG or PDF"},origin);
+   if(layout && !["image/png","image/jpeg"].includes(v.type))return response(400,{error:"Artwork must be PNG or JPEG"},origin);
    attachments.push([fieldName,v]);
-  }
+  }else if(layout)return response(400,{error:"The design is missing an artwork file"},origin);
  }
  if(attachments.reduce((n,x)=>n+x[1].size,0)>10*1024*1024)return response(400,{error:"Artwork exceeds 10MB combined"},origin);
- let designs:Record<string,any>;try{designs=validatedDesign(form,product,attachments)}catch{return response(400,{error:"The design is outside its selected print area or does not match the artwork. Reopen Design Studio and save again."},origin)}
+ let designs:Record<string,any>;try{designs=layout?{}:validatedDesign(form,product,attachments)}catch{return response(400,{error:"The design is outside its selected print area or does not match the artwork. Reopen Design Studio and save again."},origin)}
  const pendingMethod=field(form,"checkout_method",12);
  const language=field(form,"checkout_language",2);
  const previews:[string,File][]=[];
@@ -208,9 +225,19 @@ Deno.serve(async(req:Request)=>{
  const {data:allowed,error:rateError}=await db.rpc("oct_allow_quote_request",{p_ip_hash:hash});
  if(rateError){console.error("Quote rate limiter unavailable",rateError);return response(503,{error:"Our quote form is temporarily unavailable. Please try again or contact info@orlandocustomtees.com."},origin)}
  if(!allowed)return response(429,{error:"Too many requests. Please try again later or contact info@orlandocustomtees.com."},origin);
+ if(layout){
+  try{
+   const model=await getQuoteStyle(url,layout.styleId);
+   const color=model.colors.find(c=>c.code===layout!.colorCode&&c.name===field(form,"color",100));
+   if(!color||!layout.items.every(item=>color.sizes.includes(item.size))||!layout.prints.every(p=>printableSide(model.kind,p.side))){
+    return response(409,{error:"Review the garment, color, sizes and artwork views before submitting."},origin);
+   }
+  }catch{return response(503,{error:"Please try again when the garment catalog is available."},origin);}
+  if(pendingMethod)return response(400,{error:"Custom artwork estimates require approval before payment."},origin);
+ }
  const input=checkoutInputs(name=>form.get(name));
  let method:"paypal"|"zelle"|null=null;
- let pricing=await websitePricing(url,form,product,sizes,qty,shipping,production?.fee??0);
+ let pricing=await websitePricing(url,form,product,sizes,qty,shipping,production?.fee??0,layout);
  if(pendingMethod){
   try{
    if(!isCheckoutKey(requestKey)||!production||!(phone.replace(/\D/g,"").length>=7)){
@@ -233,6 +260,8 @@ Deno.serve(async(req:Request)=>{
    return response(503,{error:"Online checkout is temporarily unavailable."},origin);
   }
  }
+ if(layout&&pricing.apparel_subtotal===null)return response(409,{error:"Refresh the on-screen estimate before submitting."},origin);
+ const layoutSummary = layout?.prints.map((p,index)=>(index+1)+". "+p.side+": "+p.width+" × "+p.height+" in").join("\n");
  const id=crypto.randomUUID(),num="OCT-Q-"+new Date().toISOString().slice(2,10).replaceAll("-","")+"-"+id.slice(0,6).toUpperCase();
  const uploaded:Record<string,string>={};const paths:string[]=[];
  try{
@@ -254,15 +283,17 @@ Deno.serve(async(req:Request)=>{
   const data={
    id,request_number:num,request_key:requestKey||null,customer_name:name,
    company:field(form,"company",130)||null,email,phone,product,color:field(form,"color",100),
-   sizes,quantity:qty,front_print:field(form,"front",80),back_print:field(form,"back",80),
+   sizes,quantity:qty,front_print:layout?"Custom artwork":field(form,"front",80),
+   back_print:layout?.prints.some(p=>p.side==="back")?"Custom artwork":field(form,"back",80),
    front_dimensions:{width:field(form,"frontW",8),height:field(form,"frontH",8),...(designs.front?{design:designs.front}:{}),
+    ...(layout?{custom_layout:layout.prints.map((p,index)=>({...p,artwork_path:uploaded["customArtwork"+index]})),supplier_style_id:layout.styleId,supplier_color_code:layout.colorCode}:{}),
     ...(previewPaths.front?{customer_preview_path:previewPaths.front}:{})},
    back_dimensions:{width:field(form,"backW",8),height:field(form,"backH",8),...(designs.back?{design:designs.back}:{}),
     ...(previewPaths.back?{customer_preview_path:previewPaths.back}:{})},
    delivery:field(form,"delivery",30),shipping_address:method?formattedCheckoutAddress(input):field(form,"address",500),
    need_by:production?production.date:(field(form,"need_by",12)||null),
    production_mode:production?.mode??null,production_days:production?.days??null,rush_fee:production?.fee??null,
-   notes:production?("[OCT PRODUCTION] "+(production.mode==="manual"?"Orders over 100 pieces: team to confirm production lead time.":(production.mode==="rush"?"Rush · "+production.days+" working day(s) · $"+production.fee.toFixed(2)+" per order":"Standard · 10 working days · no rush fee")+" · Estimated production completion: "+production.date+".")+" Shipping transit not included.\n"+field(form,"notes",3000)):field(form,"notes",3000),needs_artwork:field(form,"artwork_option",16)==="create",file_paths:uploaded,
+   notes:(layoutSummary?"[OCT ARTWORK]\n"+layoutSummary+"\n":"")+(production?("[OCT PRODUCTION] "+(production.mode==="manual"?"Orders over 100 pieces: team to confirm production lead time.":(production.mode==="rush"?"Rush · "+production.days+" working day(s) · $"+production.fee.toFixed(2)+" per order":"Standard · 10 working days · no rush fee")+" · Estimated production completion: "+production.date+".")+" Shipping transit not included.\n"+field(form,"notes",3000)):field(form,"notes",3000)),needs_artwork:field(form,"artwork_option",16)==="create",file_paths:uploaded,
    shipping_street:field(form,"shipping_street",180)||null,shipping_unit:field(form,"shipping_unit",100)||null,
    shipping_city:field(form,"shipping_city",90)||null,shipping_state:field(form,"shipping_state",2)||null,
    shipping_zip:field(form,"shipping_zip",10)||null,

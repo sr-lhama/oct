@@ -150,6 +150,7 @@
         }
       }
       function render(){
+        if (form.dataset.octCustomQuote === 'yes') return;
         const product=getProduct();
         updateSizeFields(product?.model);
         const isCatalog=Boolean(product);

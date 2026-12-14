@@ -1,3 +1,6 @@
+import { getSupplierRows, getSupplierVariants } from "../_shared/ss-activewear.ts";
+import { printKind } from "../_shared/custom-quote.ts";
+
 const origins = new Set(["https://orlandocustomtees.com", "https://www.orlandocustomtees.com"]);
 const brandAliases = new Map(Object.entries({
   gildan: "gildan",
@@ -19,6 +22,10 @@ type Style = { id:number; brand:string; model:string; title:string; category:str
 type SupplierStyle = { styleID?:number; brandName?:string; styleName?:string; title?:string; baseCategory?:string; styleImage?:string; brandImage?:string };
 let cached: { expires:number; styles:Style[]; logos:Record<string,string> } | null = null;
 let pending: Promise<void> | null = null;
+const variantLifetime = 10 * 60 * 1000;
+type Color = { code: string; name: string; sizes: string[]; frontImage: string; backImage: string };
+const variantsByStyle = new Map<number, { expires: number; colors: Color[] }>();
+const pendingVariants = new Map<number, Promise<Color[]>>();
 
 const clean = (value:unknown, length:number) => typeof value === "string" ? value.trim().slice(0,length) : "";
 function normalize(row:SupplierStyle): Style | null {
@@ -35,18 +42,7 @@ function normalize(row:SupplierStyle): Style | null {
 }
 
 async function refresh() {
-  const account = Deno.env.get("SS_ACCOUNT_NUMBER") || Deno.env.get("SSACTIVEWEAR_ACCOUNT_NUMBER") || Deno.env.get("SS_ACCOUNT");
-  const key = Deno.env.get("SS_API_KEY") || Deno.env.get("SSACTIVEWEAR_API_KEY");
-  if (!account || !key) throw Error("Supplier catalog is unavailable");
-  const url = new URL("https://api.ssactivewear.com/v2/styles/");
-  url.searchParams.set("fields", fields);
-  const response = await fetch(url, {
-    headers: { accept:"application/json", authorization:"Basic " + btoa(account + ":" + key) },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw Error("Supplier catalog is unavailable");
-  const rows = await response.json();
-  if (!Array.isArray(rows)) throw Error("Supplier returned an invalid catalog");
+  const rows = await getSupplierRows<SupplierStyle>("styles", { fields });
   const unique = new Map<number,Style>();
   const logos: Record<string,string> = {};
   for (const row of rows) {
@@ -65,6 +61,35 @@ async function refresh() {
   cached = { expires:Date.now()+catalogLifetime, styles, logos };
 }
 
+async function getAvailableColors(styleId: number): Promise<Color[]> {
+  const previous = variantsByStyle.get(styleId);
+  if (previous && previous.expires > Date.now()) return previous.colors;
+  const requested = pendingVariants.get(styleId);
+  if (requested) return requested;
+  if (pendingVariants.size >= 8) throw new Error("Catalog temporarily busy");
+
+  const load = getSupplierVariants(styleId).then(variants => {
+    const byColor = new Map<string, Color>();
+    for (const variant of variants) {
+      if (!variant.stock) continue;
+      const { colorCode: code, colorName: name, frontImage, backImage } = variant;
+      const color = byColor.get(code) ?? { code, name, sizes: [], frontImage, backImage };
+      color.sizes.push(variant.size);
+      color.frontImage ||= frontImage;
+      color.backImage ||= backImage;
+      byColor.set(code, color);
+    }
+    const colors = [...byColor.values()];
+    variantsByStyle.delete(styleId);
+    const oldest = variantsByStyle.keys().next().value;
+    if (variantsByStyle.size >= 64 && oldest !== undefined) variantsByStyle.delete(oldest);
+    variantsByStyle.set(styleId, { expires: Date.now() + variantLifetime, colors });
+    return colors;
+  }).finally(() => pendingVariants.delete(styleId));
+  pendingVariants.set(styleId, load);
+  return load;
+}
+
 Deno.serve(async (request:Request) => {
   const origin = request.headers.get("origin");
   const headers: Record<string,string> = { "Content-Type":"application/json", "Vary":"Origin" };
@@ -76,9 +101,20 @@ Deno.serve(async (request:Request) => {
   }
   if (request.method !== "GET") return new Response(null, { status:405, headers:{...headers,Allow:"GET, OPTIONS"} });
   try {
+    const requestedStyle = new URL(request.url).searchParams.get("style");
+    if (requestedStyle !== null && !/^[1-9]\d{0,8}$/.test(requestedStyle)) {
+      return Response.json({ error: "Invalid model" }, { status: 400, headers });
+    }
     if (!cached || cached.expires <= Date.now()) {
       pending ??= refresh().finally(() => { pending = null; });
       try { await pending; } catch (failure) { if (!cached) throw failure; }
+    }
+    if (requestedStyle !== null) {
+      const style = cached!.styles.find(style => style.id === Number(requestedStyle));
+      if (!style) return Response.json({ error: "Model unavailable" }, { status: 404, headers });
+      const colors = await getAvailableColors(style.id);
+      headers["Cache-Control"] = "public, max-age=60";
+      return Response.json({ style: { ...style, printKind: printKind(style) }, colors }, { headers });
     }
     headers["Cache-Control"] = "public, max-age=900, stale-while-revalidate=3600";
     return Response.json({ styles:cached!.styles, logos:cached!.logos }, { headers });

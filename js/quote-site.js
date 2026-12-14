@@ -126,11 +126,12 @@
       if (Number.isInteger(count) && count > 0 && count <= 1000) field.value = count;
     }
     const sum = document.querySelector('[data-quantity-summary]');
-    const qty = () => sizes.reduce((n, field) => n + (field.disabled ? 0 : Number(field.value)), 0);
+    const currentSizes = () => [...quote.querySelectorAll('input[name^="size-"]:not(:disabled)')];
+    const qty = () => currentSizes().reduce((n, field) => n + Number(field.value), 0);
     const updateTotal = () => { if (sum) sum.textContent = qty() + ' pieces'; };
     const placement = window.octQuotePositions;
     const getPosition = placement.setup(quote);
-    const sizeLabel=()=>sizes.filter(field=>!field.disabled && Number(field.value)>0).map(field=>field.name.slice(5)+': '+field.value).join(' / ');
+    const sizeLabel=()=>currentSizes().filter(field=>Number(field.value)>0).map(field=>field.name.slice(5)+': '+field.value).join(' / ');
     const escapeHtml=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const summary=document.getElementById('octLiveSummary');
     function updateSummary(){
@@ -139,7 +140,10 @@
       const product=quote.elements.product?.value||'Choose a garment';
       const color=quote.elements.color?.value||'Select a color';
       const delivery=quote.elements.delivery?.value==='shipping'?'Ship to my address':'Local pickup';
-      const rows=[['Garment',product],['Color',color],['Front print',quote.elements.front.value],['Back print',quote.elements.back.value],['Quantity',qty()+' pieces'],['Sizes',sizeLabel()||'Select sizes'],['Fulfillment',delivery]];
+      const design = window.octCustomArtwork?.active() ? window.octCustomArtwork.snapshot() : null;
+      const prints = design ? [['Artwork', design.prints.map(p => p.width + ' × ' + p.height + ' in').join(' · ') || 'Add artwork']]
+        : [['Front print',quote.elements.front.value],['Back print',quote.elements.back.value]];
+      const rows=[['Garment',product],['Color',color],...prints,['Quantity',qty()+' pieces'],['Sizes',sizeLabel()||'Select sizes'],['Fulfillment',delivery]];
       summary.innerHTML='<ul class="oct-summary-list">'+rows.map(([name,val])=>'<li><span>'+escapeHtml(name)+'</span><strong>'+escapeHtml(val)+'</strong></li>').join('')+'</ul>';
     }
     function updatePositions(){
@@ -203,7 +207,8 @@
     quote.elements.product.addEventListener('change',updatePositions);
     quote.elements.color.addEventListener('change',updateSummary);
     quote.addEventListener('oct:colorchange',updateSummary);
-    sizes.forEach(field=>field.addEventListener('input',updateSummary));
+    quote.addEventListener('oct:custom-quote-change', updateSummary);
+    quote.addEventListener('input', event => {if(event.target.name?.startsWith('size-'))updateSummary();});
     quote.addEventListener('reset',()=>queueMicrotask(()=>{syncAddress();updatePositions()}));
     syncAddress();updatePositions();
     let requestKey = crypto.randomUUID();
@@ -218,7 +223,8 @@
       };
       if (!quote.elements.color.value) return show('Select a garment color.', 'error');
       if (qty() < 12 || qty() > 1000) return show('Enter a total of 12 to 1,000 pieces.', 'error');
-      if (quote.elements.front.value === 'None' && quote.elements.back.value === 'None') return show('Select a front or back print placement.', 'error');
+      const customArtwork = window.octCustomArtwork?.active() ? window.octCustomArtwork : null;
+      if (customArtwork ? !customArtwork.snapshot().prints.length : quote.elements.front.value === 'None' && quote.elements.back.value === 'None') return show('Add at least one print.', 'error');
       const artworkSize = ['frontArtwork', 'backArtwork'].reduce((total, name) => {
         const field = quote.elements[name];
         return total + (field.disabled ? 0 : (field.files[0]?.size || 0));
@@ -226,6 +232,7 @@
       if (artworkSize > 10 * 1024 * 1024) return show('Combined artwork must be 10 MB or smaller.', 'error');
       quote.elements.address.value=buildAddress();
       const data = new FormData(quote);
+      if (customArtwork) customArtwork.prepare(data);
       data.set('requestKey', requestKey);
       checkout?.setIntent(data,requestKey);
       checkout?.setBusy(true);
@@ -233,7 +240,7 @@
       submit.textContent = data.has('checkout_method')?'Saving your order…':'Sending request…';
       show('', '');
       try {
-        if(window.octDesignStudio)await window.octDesignStudio.prepare(data);
+        if(!customArtwork&&window.octDesignStudio)await window.octDesignStudio.prepare(data);
         const response = await fetch(quote.action, {method:'POST', body:data});
         const receipt = await response.json();
         if (!response.ok || !receipt.request_id) throw new Error(checkout?.error(receipt.code) || receipt.error || 'Please try again.');

@@ -172,13 +172,14 @@
   const quantity = () => [...form.elements].filter(el=>!el.disabled&&el.name?.startsWith("size-"))
     .reduce((sum,el)=>sum+Number(el.value || "0"),0);
   const printSides = () => ["front","back"].filter(side=>value(side)&&value(side)!=="None");
-  const designComplete = () => Boolean(value("product") && value("color") && printSides().length && quantity() >= 12);
+  const designComplete = () => Boolean(value("product") && value("color") && quantity() >= 12 &&
+    (window.octCustomArtwork?.active() ? window.octCustomArtwork.snapshot().prints.length : printSides().length));
   function hasArtwork() {
     return !needsFileReview && value("artwork_option")==="ready" && printSides().length > 0 &&
       printSides().every(side=>["image/png","image/jpeg"].includes(form.elements[side+"Artwork"].files[0]?.type));
   }
   function standardProject() {
-    return availableStyles.has(value("product")) && quantity()<=100 && value("back")!=="Custom back size" &&
+    return !window.octCustomArtwork?.active() && availableStyles.has(value("product")) && quantity()<=100 && value("back")!=="Custom back size" &&
       value("notes")==="" && value("production_mode")!=="manual";
   }
   function eligible() {
@@ -407,6 +408,7 @@
     draw();
   });
   form.addEventListener("oct:artwork-state",draw);
+  form.addEventListener("oct:custom-quote-change",draw);
   setStep(1,false);
   try{pending=sessionStorage.getItem(pendingKey);}catch{}
   const emailKey=new URLSearchParams(location.hash.slice(1)).get("checkout");

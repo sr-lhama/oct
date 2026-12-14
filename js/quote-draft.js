@@ -36,7 +36,8 @@
       total+=f.size;files[name]={name:f.name,type:f.type,lastModified:f.lastModified,blob:f};
     }
     if(total>MAX)throw Error('FILES');
-    return {version:1,savedAt:Date.now(),fields:values,files};
+    const custom = window.octCustomArtwork?.active() ? window.octCustomArtwork.draft() : null;
+    return {version:1,savedAt:Date.now(),fields:values,files,custom};
   }
   const change=(el,event='change')=>el.dispatchEvent(new Event(event,{bubbles:true}));
   function assign(name,value,trigger=''){const el=form.elements[name];if(!el||typeof value!=='string')return false;
@@ -58,16 +59,20 @@
       } else {
         assign('phone',v.phone||'');
       }
-      const savedProduct = window.octEnsureQuoteProductOption(v.product) ? v.product : '';
-      if (v.product && !savedProduct) missing = true;
-      assign('product', savedProduct, 'change');
-      form.dispatchEvent(new CustomEvent('oct:restore-color',{detail:{color:v.color||''}}));
-      if(v.color&&form.elements.color.value!==v.color)missing=true;
-      for(const name of ['front','back'])if(!assign(name,v[name]||'None','change')){assign(name,'None','change');missing=true;}
-      assign('artwork_option',v.artwork_option||'','change');
-      for(const name of fields.filter(x=>x.startsWith('size-'))){
-        const el=form.elements[name],value=v[name]||'0';if(!el)continue;
-        if(el.disabled){if(Number(value)>0)missing=true;el.value='0';}else{el.value=value;change(el,'input');}
+      if (record.custom) {
+        if (!await window.octCustomArtwork?.restore(record.custom)) missing = true;
+      } else {
+        const savedProduct = window.octEnsureQuoteProductOption(v.product) ? v.product : '';
+        if (v.product && !savedProduct) missing = true;
+        assign('product', savedProduct, 'change');
+        form.dispatchEvent(new CustomEvent('oct:restore-color',{detail:{color:v.color||''}}));
+        if(v.color&&form.elements.color.value!==v.color)missing=true;
+        for(const name of ['front','back'])if(!assign(name,v[name]||'None','change')){assign(name,'None','change');missing=true;}
+        assign('artwork_option',v.artwork_option||'','change');
+        for(const name of fields.filter(x=>x.startsWith('size-'))){
+          const el=form.elements[name],value=v[name]||'0';if(!el)continue;
+          if(el.disabled){if(Number(value)>0)missing=true;el.value='0';}else{el.value=value;change(el,'input');}
+        }
       }
       assign('delivery',v.delivery||'local','change');
       for(const name of ['shipping_street','shipping_unit','shipping_city','shipping_state','shipping_zip'])assign(name,v[name]||'');

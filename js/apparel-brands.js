@@ -103,7 +103,7 @@
     const supplierModel = (style.category === "Headwear" ? "Custom Cap: " : "") + brand + " " + style.model + " " + style.title;
     const model = standardModels.get(modelKey) || supplierModel.slice(0,120);
     const prefix = lang === "en" ? "" : "/" + lang;
-    action.href = prefix + "/quote.html?" + new URLSearchParams({product:model}) + "#estimate-start";
+    action.href = prefix + "/quote.html?" + new URLSearchParams({product:model,style:String(style.id)}) + "#estimate-start";
     action.dataset.octCta = "manufacturer_catalog";
     details.append(make("p","",brand + " · " + style.model),make("h3","",style.title),action);
     article.append(photo,details);
