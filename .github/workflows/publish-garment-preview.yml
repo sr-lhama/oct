@@ -61,6 +61,7 @@ on:
       - 'js/quote-pricing.js'
       - 'js/quote-draft.js'
       - 'js/quote-custom-artwork.js'
+      - 'js/quote-product-picker.js'
       - 'css/quote-pricing.css'
       - 'css/quote-checkout.css'
       - 'js/quote-checkout.js'
@@ -94,7 +95,7 @@ jobs:
           files = [
               "css/quote-artwork.css", "js/quote-print-positions.js",
               "css/quote-checkout.css", "js/quote-checkout.js",
-              "js/quote-pricing.js", "css/quote-pricing.css", "js/quote-draft.js", "js/quote-custom-artwork.js",
+              "js/quote-pricing.js", "css/quote-pricing.css", "js/quote-draft.js", "js/quote-custom-artwork.js", "js/quote-product-picker.js",
               "js/artwork.js", "js/garment-catalog.js",
               "js/gildan-64000.js", "js/quote-site.js",
               "css/page-refresh.css", "js/product-banner.js", "js/locale-es.json", "js/locale-pt.json",

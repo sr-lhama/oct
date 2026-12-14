@@ -18,7 +18,7 @@ STATIC = (
     'assets/images/orlando-custom-tees-share.jpg', 'assets/images/sr-lhama-chat.webp', 'assets/audio/oct-chat-icq.mp3', 'css/site.css',
     'js/site.js', 'js/language.js', 'js/locale-es.json', 'js/locale-pt.json',
     'js/garment-catalog.js', 'js/gildan-64000.js', 'js/product-banner.js',
-    'css/quote-checkout.css', 'js/quote-checkout.js', 'js/quote-custom-artwork.js', 'js/quote-site.js', 'js/quote-pricing.js',
+    'css/quote-checkout.css', 'js/quote-checkout.js', 'js/quote-custom-artwork.js', 'js/quote-product-picker.js', 'js/quote-site.js', 'js/quote-pricing.js',
     'css/apparel-brands.css', 'js/apparel-brands.js',
 )
 

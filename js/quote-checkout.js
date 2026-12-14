@@ -173,7 +173,7 @@
     .reduce((sum,el)=>sum+Number(el.value || "0"),0);
   const printSides = () => ["front","back"].filter(side=>value(side)&&value(side)!=="None");
   const designComplete = () => Boolean(value("product") && value("color") && quantity() >= 12 &&
-    (window.octCustomArtwork?.active() ? window.octCustomArtwork.snapshot().prints.length : printSides().length));
+    (window.octCustomArtwork?.active() ? form.hasAttribute("data-oct-design-editing") && window.octCustomArtwork.snapshot().prints.length : printSides().length));
   function hasArtwork() {
     return !needsFileReview && value("artwork_option")==="ready" && printSides().length > 0 &&
       printSides().every(side=>["image/png","image/jpeg"].includes(form.elements[side+"Artwork"].files[0]?.type));

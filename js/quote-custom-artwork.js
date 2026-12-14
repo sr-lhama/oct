@@ -2,40 +2,41 @@
   'use strict';
   const form = document.querySelector('[data-quote-form]');
   const root = document.getElementById('oct-custom-artwork');
-  if (!form || !root) return;
+  const pickerRoot = document.getElementById('oct-product-picker');
+  const productPicker = window.octProductPicker;
+  if (!form || !root || !pickerRoot || !productPicker) return;
 
   const lang = document.documentElement.lang.slice(0, 2);
   const copy = {
     en: ['Search by model or brand', 'Add images', 'Front', 'Back', 'Left sleeve', 'Right sleeve',
       'Width (in)', 'Height (in)', 'Remove', 'Choose a color', 'Select a model', 'Choose a model and color to design it.',
-      'Move artwork inside the highlighted area. Enter its print width in inches. Placement is confirmed before production.',
+      'Move the artwork and drag the corner to resize. The approximate print measurements update as you resize.',
       'Artwork must be a PNG or JPG. Add up to four files, 10 MB combined.', 'This model is temporarily unavailable.',
       'Loading model…', 'No matching models', 'Artwork', 'Original file', 'Choose a view'],
     pt: ['Buscar por modelo ou marca', 'Adicionar imagens', 'Frente', 'Costas', 'Manga esquerda', 'Manga direita',
       'Largura (pol.)', 'Altura (pol.)', 'Remover', 'Escolha uma cor', 'Escolha um modelo', 'Escolha um modelo e uma cor para personalizar.',
-      'Mova a arte dentro da área destacada. Digite a largura de impressão em polegadas. Confirmamos a aplicação antes da produção.',
+      'Posicione a arte e arraste o canto para redimensionar. As medidas aproximadas da estampa são atualizadas conforme o tamanho.',
       'Envie até quatro imagens PNG ou JPG, com até 10 MB no total.', 'Este modelo está temporariamente indisponível.',
       'Carregando modelo…', 'Nenhum modelo encontrado', 'Estampa', 'Arquivo original', 'Escolha a vista'],
     es: ['Buscar por modelo o marca', 'Agregar imágenes', 'Frente', 'Espalda', 'Manga izquierda', 'Manga derecha',
       'Ancho (pulg.)', 'Alto (pulg.)', 'Quitar', 'Elige un color', 'Elige un modelo', 'Elige un modelo y un color para personalizar.',
-      'Mueve el diseño dentro del área marcada. Ingresa el ancho de impresión en pulgadas. Confirmamos la aplicación antes de producir.',
+      'Coloca el diseño y arrastra la esquina para cambiar su tamaño. Las medidas aproximadas se actualizan al redimensionarlo.',
       'Añade hasta cuatro imágenes PNG o JPG, con un máximo de 10 MB en total.', 'Este modelo no está disponible en este momento.',
       'Cargando modelo…', 'No hay modelos que coincidan', 'Diseño', 'Archivo original', 'Elige una vista'],
   }[lang] || [];
   if (!copy.length) return;
 
   const endpoint = 'https://xemugzorxsmzmuuiidgu.supabase.co/functions/v1/oct-public-catalog';
-  const brands = { gildan:'Gildan', 'next-level':'Next Level', 'bella-canvas':'BELLA+CANVAS',
-    'team-365':'Team 365', 'core-365':'Core 365', flexfit:'Flexfit', yupoong:'Yupoong', valucap:'Valucap' };
+  const { brands, safePhoto, title, typeOf } = productPicker;
   const sides = ['front', 'back', 'left-sleeve', 'right-sleeve'];
   const label = Object.fromEntries(sides.map((side, i) => [side, copy[i + 2]]));
-  const offered = ({brand, category, title}) => Object.hasOwn(brands, brand) &&
-    (/^(T-Shirts(?:$| - )|Fleece - (?:Premium|Core) - (?:Hood|Crew)$)/.test(category) || category === 'Polos' || (category === 'Headwear' && !/\b(?:beanie|visor|bucket)\b/i.test(title)));
-  const featured = new Set([32, 3227, 13832, 13854, 13830, 395, 17017]);
+  const offered = item => typeOf(item) || (Object.hasOwn(brands, item.brand) &&
+    (/^Fleece - (?:Premium|Core) - Crew$/.test(item.category) ||
+     /^T-Shirts(?:$| - )/.test(item.category)));
+  const resizeLabel = ({en:'Resize artwork', pt:'Redimensionar estampa', es:'Cambiar tamaño del diseño'})[lang];
   const productField = form.elements.product;
   const quantities = document.getElementById('oct-custom-sizes');
   const legacySizes = [...form.querySelectorAll('input[name^="size-"]')];
-  const colorPicker = root.querySelector('[data-color]');
   const photo = root.querySelector('[data-photo]');
   const canvas = root.querySelector('[data-canvas]');
   const mask = root.querySelector('[data-mask]');
@@ -44,27 +45,23 @@
   const controls = root.querySelector('[data-layers]');
   const message = root.querySelector('[role="status"]');
   const view = root.querySelector('[data-view]');
-  const search = document.getElementById('oct-model-search');
+  const editorTitle = root.querySelector('[data-editor-title]');
+  const changeGarment = root.querySelector('[data-change-garment]');
   const url = new URL(location.href);
   if (url.searchParams.get('standard') === '1') return;
   const initialStyle = Number(url.searchParams.get('style'));
   let models = [], model, color, side = 'front', layers = [], request = 0, picked, active = false, availableColors = [];
-  let requestController;
-
-  search.placeholder = copy[0];
-  search.setAttribute('aria-label', copy[0]);
+  let requestController, picker, availableSides = [];
+  let importing = false;
+  view.setAttribute('aria-label', copy[19]);
   files.setAttribute('aria-label', copy[1]);
   root.querySelector('[data-upload-label]').textContent = copy[1];
   root.querySelector('[data-editor-help]').textContent = copy[12];
-  root.querySelector('[data-standard-checkout]').textContent = ({
+  pickerRoot.querySelector('[data-standard-checkout]').textContent = ({
     en:'Use the standard quote form',pt:'Usar o formulário padrão',es:'Usar el formulario estándar',
   })[lang];
-  view.setAttribute('aria-label', copy[19]);
-  colorPicker.setAttribute('aria-label', copy[9]);
   const round = value => Math.floor(value * 100) / 100;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const safePhoto = url => /^https:\/\/(?:cdn|www)\.ssactivewear\.com\/Images\/(?:Color|Style)\/[a-z0-9_.-]+\.(?:jpeg|jpg|png|webp)$/i.test(url || '') ? url : '';
-  const title = item => brands[item.brand] + ' ' + item.model + ' · ' + item.title;
   const isSleeve = name => name.endsWith('-sleeve');
 
   // These are preview scales. The shop confirms the usable area on the physical garment.
@@ -81,29 +78,22 @@
     layers = [];
     picked = null;
   }
-  function drawModels() {
-    const needle = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const results = models.filter(item => needle.every(word => title(item).toLowerCase().includes(word)));
-    results.sort((a,b) => Number(featured.has(b.id)) - Number(featured.has(a.id)));
-    const selected = model?.id || Number(productField.selectedOptions[0]?.dataset.styleId) || 0;
-    if (selected && !results.some(item => item.id === selected)) {
-      const item = models.find(item => item.id === selected);
-      if (item) results.unshift(item);
-    }
-    productField.replaceChildren(new Option(results.length ? copy[10] : copy[16], ''));
-    const groups = new Map();
-    for (const item of results) {
-      if (!groups.has(item.brand)) {
-        const group = document.createElement('optgroup');
-        group.label = brands[item.brand];
-        productField.append(group);
-        groups.set(item.brand, group);
-      }
-      const option = new Option(title(item), title(item));
-      option.dataset.styleId = String(item.id);
-      groups.get(item.brand).append(option);
-      if (item.id === selected) option.selected = true;
-    }
+  function showEditor(editing, focus = true) {
+    if (editing && !color) return;
+    form.toggleAttribute('data-oct-design-editing', editing);
+    root.hidden = !editing;
+    picker.showEditor(editing, focus);
+    if (editing && focus) editorTitle.focus();
+    notify();
+  }
+  function setView(name) {
+    side = name;
+    for (const control of view.children) control.setAttribute('aria-pressed', String(control.dataset.side === name));
+    showCanvas();
+  }
+  function setProductValue(item) {
+    const value = item ? title(item) : '';
+    productField.replaceChildren(new Option(value, value, true, true));
   }
   function drawSizes(previous = {}) {
     quantities.replaceChildren();
@@ -158,39 +148,82 @@
     canvas.dataset.side = side;
     mask.replaceChildren();
     for (const layer of layers.filter(layer => layer.side === side)) {
+      const frame = document.createElement('div');
+      frame.className = 'oct-custom-image-layer';
+      frame.classList.toggle('is-selected', layer === picked);
+
       const image = document.createElement('img');
       image.alt = layer.file.name;
       image.src = layer.url;
       image.tabIndex = 0;
       image.draggable = false;
-      image.classList.toggle('is-selected', layer === picked);
-      updateArtworkPosition(layer, image);
-      image.addEventListener('pointerdown', event => {
-        event.preventDefault();
+
+      const resize = document.createElement('button');
+      resize.type = 'button';
+      resize.className = 'oct-custom-resize';
+      resize.setAttribute('aria-label', resizeLabel + ' · ' + layer.file.name);
+      const measure = document.createElement('span');
+      measure.className = 'oct-custom-dimensions';
+      frame.append(image, resize, measure);
+      mask.append(frame);
+
+      const mark = () => {
         picked = layer;
-        for (const other of mask.children) other.classList.toggle('is-selected', other === image);
-        image.setPointerCapture(event.pointerId);
-        const rect = mask.getBoundingClientRect();
-        const start = {x:event.clientX, y:event.clientY, nx:layer.x, ny:layer.y};
-        image.onpointermove = move => {
-          layer.x = start.nx + (move.clientX - start.x) / rect.width;
-          layer.y = start.ny + (move.clientY - start.y) / rect.height;
-          updateArtworkPosition(layer, image);
-        };
-        const stop = () => { image.onpointermove = null; notify(); };
-        image.onpointerup = stop;
-        image.onpointercancel = stop;
-      });
+        for (const other of mask.children) other.classList.toggle('is-selected', other === frame);
+      };
+      const paint = () => {
+        updateArtworkPosition(layer, frame);
+        measure.textContent = layer.width.toFixed(2) + ' × ' + layer.height.toFixed(2) + ' in';
+      };
+      const drag = (control, adjust, end) => {
+        control.addEventListener('pointerdown', event => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          mark();
+          control.setPointerCapture(event.pointerId);
+          const {width,height} = mask.getBoundingClientRect();
+          const start = {x:event.clientX,y:event.clientY,nx:layer.x,ny:layer.y,width:layer.width,height:layer.height};
+          control.onpointermove = move => {
+            adjust((move.clientX - start.x) / width, (move.clientY - start.y) / height, start);
+            paint();
+          };
+          const stop = () => {
+            control.onpointermove = null;
+            if (end) end();
+            notify();
+          };
+          control.onpointerup = stop;
+          control.onpointercancel = stop;
+        });
+      };
+      drag(image, (dx,dy,start) => {layer.x = start.nx + dx; layer.y = start.ny + dy;});
+      drag(resize, (dx,dy,start) => {
+        const area = workingArea(layer.side);
+        const offset = Math.abs(dx) >= Math.abs(dy) ? dx * area.width : dy * area.height * layer.ratio;
+        if (restrictSize(layer, start.width + offset)) {
+          layer.x = start.nx + (layer.width - start.width) / (2 * area.width);
+          layer.y = start.ny + (layer.height - start.height) / (2 * area.height);
+        }
+      }, drawLayers);
       image.addEventListener('keydown', event => {
         const moves = {ArrowLeft:[-.02,0],ArrowRight:[.02,0],ArrowUp:[0,-.02],ArrowDown:[0,.02]};
         if (!Object.hasOwn(moves, event.key)) return;
         event.preventDefault();
+        mark();
         const [dx,dy] = moves[event.key];
         layer.x += dx; layer.y += dy;
-        updateArtworkPosition(layer, image);
+        paint();
         notify();
       });
-      mask.append(image);
+      resize.addEventListener('keydown', event => {
+        if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+        event.preventDefault();
+        mark();
+        const direction = ['ArrowRight','ArrowUp'].includes(event.key) ? 1 : -1;
+        restrictSize(layer, layer.width + direction * .25);
+        paint(); drawLayers(); notify();
+      });
+      paint();
     }
   }
   function drawLayers() {
@@ -202,13 +235,13 @@
       name.textContent = copy[17] + ' ' + (index + 1) + ' · ' + layer.file.name;
       const location = document.createElement('select');
       location.setAttribute('aria-label', copy[19] + ' · ' + name.textContent);
-      for (const section of view.options) location.add(new Option(section.text, section.value));
+      for (const name of availableSides) location.add(new Option(label[name], name));
       location.value = layer.side;
       location.addEventListener('change', () => {
         const previous = layer.side;
         layer.side = location.value;
         if (!restrictSize(layer, layer.width)) { layer.side = previous; location.value = previous; return; }
-        side = layer.side; view.value = side; picked = layer;
+        picked = layer; setView(layer.side);
         showCanvas(); drawLayers(); notify();
       });
       const dimension = (caption, key) => {
@@ -221,7 +254,7 @@
         number.addEventListener('change', () => {
           if (!Number.isFinite(number.valueAsNumber)) { number.value = layer[key]; return; }
           restrictSize(layer, key === 'width' ? number.valueAsNumber : number.valueAsNumber * layer.ratio);
-          side = layer.side; view.value = side; picked = layer;
+          picked = layer; setView(layer.side);
           showCanvas(); drawLayers(); notify();
         });
         wrapper.append(number);
@@ -238,16 +271,19 @@
       row.append(name, location, dimension(copy[6], 'width'), dimension(copy[7], 'height'), remove);
       controls.append(row);
     });
-    files.disabled = !color || layers.length >= 4;
+    files.disabled = importing || !color || layers.length >= 4;
   }
   async function importArtwork(incoming) {
+    if (importing) return;
     const size = layers.reduce((n, layer) => n + layer.file.size, 0);
     if (incoming.length + layers.length > 4 || !incoming.every(file => /^(image\/png|image\/jpeg)$/.test(file.type)) ||
       incoming.reduce((n, file) => n + file.size, size) > 10 * 1024 * 1024) {
       message.textContent = copy[13]; return;
     }
     const token = request;
+    importing = true;
     files.disabled = true;
+    message.textContent = '';
     for (const file of incoming) {
       const url = URL.createObjectURL(file);
       const img = new Image();
@@ -265,12 +301,15 @@
         if (token === request) message.textContent = copy[13];
       }
     }
+    importing = false;
     drawLayers(); showCanvas(); notify();
   }
   function selectColor(code) {
     const previous = currentSizes();
-    color = availableColors?.find(item => item.code === code);
+    color = availableColors.find(item => item.code === code);
     form.elements.color.value = color?.name || '';
+    if (color) editorTitle.textContent = picker.summarize(model, color);
+    picker.showColors(availableColors, color);
     drawSizes(previous); showCanvas(); drawLayers(); notify();
   }
   async function loadModel(id, restore) {
@@ -278,12 +317,13 @@
     requestController?.abort();
     requestController = new AbortController();
     removeAll(); model = models.find(item => item.id === id); color = undefined;
+    setProductValue(model);
     form.elements.color.value = '';
     availableColors = [];
-    colorPicker.replaceChildren(new Option(copy[9], ''));
-    colorPicker.disabled = true;
+    availableSides = [];
+    view.replaceChildren();
+    picker.showModel(model, model ? copy[15] : '');
     drawSizes(); showCanvas(); drawLayers(); notify();
-    message.textContent = model ? copy[15] : copy[11];
     if (!model) return;
     try {
       const response = await fetch(endpoint + '?' + new URLSearchParams({style:id}), {signal:requestController.signal});
@@ -293,20 +333,24 @@
       if (!data.style?.printKind || !data.colors?.length || data.style.id !== id) throw Error('Unavailable');
       model = {...model, ...data.style};
       availableColors = data.colors;
-      const availableSides = ['shirt','sweatshirt'].includes(model.printKind) ? sides : sides.slice(0,2);
-      view.replaceChildren(...availableSides.map(name => new Option(label[name], name)));
-      side = 'front'; view.value = side;
-      colorPicker.append(...data.colors.map(item => new Option(item.name, item.code)));
-      colorPicker.disabled = false;
+      const hasSleeves = ['shirt','sweatshirt'].includes(model.printKind) && typeOf(model) !== 'tank';
+      availableSides = hasSleeves ? sides : sides.slice(0,2);
+      for (const name of availableSides) {
+        const control = document.createElement('button');
+        control.type = 'button';
+        control.dataset.side = name;
+        control.textContent = label[name];
+        control.addEventListener('click', () => setView(name));
+        view.append(control);
+      }
+      setView('front');
       const preferred = data.colors.find(item => item.code === restore?.colorCode || item.name === restore?.colorName)
         || data.colors.find(item => /^(black|white)$/i.test(item.name)) || data.colors[0];
-      colorPicker.value = preferred.code;
-      message.textContent = '';
       selectColor(preferred.code);
       if (restore) drawSizes(restore.sizes);
       notify();
     } catch {
-      if (token === request) message.textContent = copy[14];
+      if (token === request) picker.showModel(model, copy[14]);
     }
   }
   const snapshot = () => ({
@@ -326,17 +370,17 @@
   async function restore(saved) {
     if (!active || !models.some(item => item.id === saved.styleId)) return false;
     model = models.find(item => item.id === saved.styleId);
-    search.value = '';
-    drawModels();
+    picker.chooseForModel(model);
     await loadModel(saved.styleId, saved);
     if (!color || color.code !== saved.colorCode) return false;
     for (const art of saved.artwork.slice(0,4)) {
-      if (!(art.file instanceof Blob) || ![...view.options].some(option => option.value === art.side)) continue;
+      if (!(art.file instanceof Blob) || !availableSides.includes(art.side)) continue;
       const layer = {...art,url:URL.createObjectURL(art.file)};
       if (restrictSize(layer, layer.width)) layers.push(layer);
       else URL.revokeObjectURL(layer.url);
     }
-    drawLayers(); showCanvas(); notify();
+    drawLayers(); showCanvas();
+    showEditor(Boolean(saved.artwork.length));
     return layers.length === saved.artwork.length;
   }
   function start(catalog) {
@@ -348,33 +392,36 @@
     const initial = models.find(item => item.id === initialStyle) ||
       models.filter(item => previous && previous.toLowerCase().includes((brands[item.brand] + ' ' + item.model).toLowerCase()))
         .sort((a,b) => b.model.length - a.model.length)[0];
-    model = initial;
-    root.hidden = false;
-    search.hidden = false;
+    picker = productPicker.create(pickerRoot, models, lang, {
+      model: loadModel,
+      color: selectColor,
+      customize: () => showEditor(true),
+    });
+    changeGarment.textContent = '← ' + picker.editLabel;
+    changeGarment.addEventListener('click', () => showEditor(false));
     for (const field of legacySizes) {
       field.disabled = true;
       field.removeAttribute('name');
       field.closest('.field').hidden = true;
     }
     form.querySelector('#octManualColor').disabled = true;
-    drawModels();
-    if (initial) loadModel(initial.id, {colorName:new URLSearchParams(location.search).get('color')});
-    else loadModel(0);
+    if (initial) {
+      picker.chooseForModel(initial);
+      loadModel(initial.id, {colorName:url.searchParams.get('color')});
+    } else loadModel(0);
   }
 
-  productField.addEventListener('change', () => {
-    if (active) loadModel(Number(productField.selectedOptions[0]?.dataset.styleId));
-  });
-  search.addEventListener('input', drawModels);
-  colorPicker.addEventListener('change', () => selectColor(colorPicker.value));
-  view.addEventListener('change', () => { side = view.value; showCanvas(); });
   files.addEventListener('change', () => {
     const incoming = [...files.files];
     files.value = '';
     void importArtwork(incoming);
   });
   form.addEventListener('reset', () => queueMicrotask(() => {
-    if (active) { search.value = ''; loadModel(0); drawModels(); }
+    if (active) {
+      loadModel(0);
+      picker.chooseForModel(null);
+      showEditor(false, false);
+    }
   }));
   window.octCustomArtwork = { active:() => active, snapshot, prepare, draft, restore };
 
