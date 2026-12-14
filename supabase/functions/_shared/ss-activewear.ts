@@ -1,4 +1,4 @@
-export function supplierImage(path: unknown, kind: "Style" | "Color" | "Brand"): string {
+export function supplierImage(path: unknown, kind: "Style" | "Color" | "Brand" | "ModelColor"): string {
   if (typeof path !== "string") return "";
   const relative = path.trim().replace(/^\//, "");
   const prefix = "Images/" + kind + "/";
@@ -33,6 +33,9 @@ type SupplierProduct = {
   sizeOrder: string;
   colorFrontImage: string;
   colorBackImage: string;
+  colorDirectSideImage?: string;
+  colorSideImage?: string;
+  colorOnModelSideImage?: string;
   customerPrice: number;
   piecePrice: number;
   qty: number;
@@ -46,6 +49,9 @@ export type ProductVariant = {
   sizeOrder: string;
   frontImage: string;
   backImage: string;
+  directSideImage: string;
+  sideImage: string;
+  onModelSideImage: string;
   stock: number;
   cost: number;
 };
@@ -57,7 +63,7 @@ function clean(value: unknown, length: number) {
 export async function getSupplierVariants(styleId: number): Promise<ProductVariant[]> {
   const rows = await getSupplierRows<SupplierProduct>("products", {
     styleid: String(styleId),
-    fields: "styleID,colorCode,colorName,sizeName,sizeOrder,colorFrontImage,colorBackImage,customerPrice,piecePrice,qty,warehouses",
+    fields: "styleID,colorCode,colorName,sizeName,sizeOrder,colorFrontImage,colorBackImage,colorDirectSideImage,colorSideImage,colorOnModelSideImage,customerPrice,piecePrice,qty,warehouses",
   });
   if (rows.length > 10000) throw new Error("Too many supplier variants");
 
@@ -88,6 +94,9 @@ export async function getSupplierVariants(styleId: number): Promise<ProductVaria
       colorCode, colorName, size, sizeOrder: clean(row.sizeOrder, 16),
       frontImage: supplierImage(row.colorFrontImage, "Color"),
       backImage: supplierImage(row.colorBackImage, "Color"),
+      directSideImage: supplierImage(row.colorDirectSideImage, "Color"),
+      sideImage: supplierImage(row.colorSideImage, "Color"),
+      onModelSideImage: supplierImage(row.colorOnModelSideImage, "ModelColor"),
       stock: Math.floor(stockEligible), cost,
     });
   }

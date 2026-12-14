@@ -118,6 +118,13 @@
   background:#f1f6fa; border:1px solid #dce8f0; border-radius:14px; overflow:hidden;
 }
 .oct-custom-canvas > img { width:100%; height:100%; object-fit:contain; }
+.oct-custom-canvas > img.oct-photo-mirrored { transform:scaleX(-1); }
+.oct-custom-canvas [hidden] { display:none; }
+.oct-photo-status {
+  position:absolute; inset:0; display:grid; place-items:center; margin:0; padding:18px;
+  color:#46617a; font-size:.88rem; text-align:center;
+}
+.oct-custom-canvas[data-photo-state=unavailable] { aspect-ratio:auto; min-height:150px; }
 .oct-custom-mask {
   position:absolute; border:2px dashed #07799c; background:#19b9dd22;
   box-shadow:0 0 0 100vmax #10284628; touch-action:none;

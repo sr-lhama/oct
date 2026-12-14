@@ -23,7 +23,10 @@ type SupplierStyle = { styleID?:number; brandName?:string; styleName?:string; ti
 let cached: { expires:number; styles:Style[]; logos:Record<string,string> } | null = null;
 let pending: Promise<void> | null = null;
 const variantLifetime = 10 * 60 * 1000;
-type Color = { code: string; name: string; sizes: string[]; frontImage: string; backImage: string };
+type Color = {
+  code: string; name: string; sizes: string[]; frontImage: string; backImage: string;
+  directSideImage: string; sideImage: string; onModelSideImage: string;
+};
 const variantsByStyle = new Map<number, { expires: number; colors: Color[] }>();
 const pendingVariants = new Map<number, Promise<Color[]>>();
 
@@ -72,11 +75,14 @@ async function getAvailableColors(styleId: number): Promise<Color[]> {
     const byColor = new Map<string, Color>();
     for (const variant of variants) {
       if (!variant.stock) continue;
-      const { colorCode: code, colorName: name, frontImage, backImage } = variant;
-      const color = byColor.get(code) ?? { code, name, sizes: [], frontImage, backImage };
+      const { colorCode: code, colorName: name, frontImage, backImage, directSideImage, sideImage, onModelSideImage } = variant;
+      const color = byColor.get(code) ?? { code, name, sizes: [], frontImage, backImage, directSideImage, sideImage, onModelSideImage };
       color.sizes.push(variant.size);
       color.frontImage ||= frontImage;
       color.backImage ||= backImage;
+      color.directSideImage ||= directSideImage;
+      color.sideImage ||= sideImage;
+      color.onModelSideImage ||= onModelSideImage;
       byColor.set(code, color);
     }
     const colors = [...byColor.values()];

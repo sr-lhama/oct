@@ -59,7 +59,7 @@
   }
 
   function safePhoto(url) {
-    const match = /^https:\/\/(?:cdn|www)\.ssactivewear\.com(\/Images\/(?:Color|Style)\/[a-z0-9_.-]+\.(?:jpeg|jpg|png|webp))$/i.exec(url || '');
+    const match = /^https:\/\/(?:cdn|www)\.ssactivewear\.com(\/Images\/(?:Color|Style|ModelColor)\/[a-z0-9_.-]+\.(?:jpeg|jpg|png|webp))$/i.exec(url || '');
     return match ? 'https://cdn.ssactivewear.com' + match[1] : '';
   }
   const title = item => brands[item.brand] + ' ' + item.model + ' · ' + item.title;

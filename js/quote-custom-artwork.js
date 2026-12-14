@@ -38,6 +38,7 @@
   const quantities = document.getElementById('oct-custom-sizes');
   const legacySizes = [...form.querySelectorAll('input[name^="size-"]')];
   const photo = root.querySelector('[data-photo]');
+  const photoStatus = root.querySelector('[data-photo-status]');
   const canvas = root.querySelector('[data-canvas]');
   const mask = root.querySelector('[data-mask]');
   const surface = root.querySelector('[data-surface]');
@@ -52,7 +53,14 @@
   const initialStyle = Number(url.searchParams.get('style'));
   let models = [], model, color, side = 'front', layers = [], request = 0, picked, active = false, availableColors = [];
   let requestController, picker, availableSides = [];
-  let importing = false;
+  let importing = false, displayedPhoto = '', photoReady = false;
+  const photoAspects = new Map();
+  const failedPhotos = new Set();
+  const photoCopy = ({
+    en: {loading:'Loading garment photo…', unavailable:'This view is unavailable for the selected color.'},
+    pt: {loading:'Carregando foto da peça…', unavailable:'Esta vista está indisponível para a cor selecionada.'},
+    es: {loading:'Cargando la foto de la prenda…', unavailable:'Esta vista no está disponible para el color seleccionado.'},
+  })[lang];
   view.setAttribute('aria-label', copy[19]);
   files.setAttribute('aria-label', copy[1]);
   root.querySelector('[data-upload-label]').textContent = copy[1];
@@ -64,11 +72,63 @@
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const isSleeve = name => name.endsWith('-sleeve');
 
-  // These are preview scales. The shop confirms the usable area on the physical garment.
+  // Coordinates in the fitted photograph, taken from the marked front, back and sleeve references.
+  const shirtFrontMask = {left:.260, top:.177, width:.482, height:.718};
+  const shirtBackMask = {left:.266, top:.141, width:.474, height:.760};
+  const sleeveMask = {left:.446, top:.290, width:.207, height:.116};
+  const modeledShortSleeveMask = {left:.688, top:.488, width:.100, height:.080};
+  const modeledLongSleeveMask = {left:.686, top:.424, width:.095, height:.130};
+  const angledSleeveMask = {left:.704, top:.405, width:.110, height:.115};
+  const angledHoodieSleeveMask = {left:.802, top:.422, width:.087, height:.135};
+
+  function candidatesForView(currentSide) {
+    if (!color) return [];
+    if (isSleeve(currentSide)) return [color.directSideImage, color.sideImage, color.onModelSideImage];
+    if (currentSide === 'back') return [color.backImage];
+    return [color.frontImage, model?.image];
+  }
+  function photoForView(currentSide) {
+    return candidatesForView(currentSide).map(safePhoto).find(src => src && !failedPhotos.has(src)) || '';
+  }
+  function sleeveMaskForPhoto(src) {
+    if (src && src === safePhoto(color?.onModelSideImage)) {
+      return typeOf(model) === 'long' || model?.printKind === 'sweatshirt' ? modeledLongSleeveMask : modeledShortSleeveMask;
+    }
+    if (src && src === safePhoto(color?.sideImage) && src !== safePhoto(color?.directSideImage)) {
+      return model?.printKind === 'sweatshirt' ? angledHoodieSleeveMask : angledSleeveMask;
+    }
+    return sleeveMask;
+  }
   function workingArea(currentSide) {
-    if (isSleeve(currentSide)) return {width:4, height:4, left:currentSide === 'left-sleeve' ? 68 : 12, top:28, w:20, h:23};
-    if (model?.printKind === 'cap') return {width:4, height:2, left:29, top:36, w:42, h:24};
-    return {width:12, height:12, left:25, top:25, w:50, h:50};
+    const sleeve = isSleeve(currentSide);
+    const cap = model?.printKind === 'cap';
+    const maxWidth = sleeve || cap ? 4 : 12;
+    const maxHeight = cap ? 2 : sleeve ? 4 : 12;
+    const shirt = model?.printKind === 'shirt';
+    if (!sleeve && !shirt) {
+      return {
+        width:maxWidth, height:maxHeight, maxWidth, maxHeight,
+        left:cap ? .29 : .25, top:cap ? .36 : .25, w:cap ? .42 : .5, h:cap ? .24 : .5,
+      };
+    }
+
+    const src = photoForView(currentSide);
+    const template = sleeve ? sleeveMaskForPhoto(src) : currentSide === 'back' ? shirtBackMask : shirtFrontMask;
+    const aspect = photoAspects.get(src) || .8;
+    const fitWidth = Math.min(1, aspect);
+    const fitHeight = Math.min(1, 1 / aspect);
+    const left = currentSide === 'right-sleeve' ? 1 - template.left - template.width : template.left;
+    const w = template.width * fitWidth;
+    const h = template.height * fitHeight;
+    const maskAspect = w / h;
+    // Use one proportional scale so the on-screen art and its measured aspect ratio match.
+    // Per-artwork size limits still use the existing quote dimensions.
+    const width = Math.max(maxWidth, maxHeight * maskAspect);
+    return {
+      width, height:width / maskAspect, maxWidth, maxHeight,
+      left:(1 - fitWidth) / 2 + left * fitWidth,
+      top:(1 - fitHeight) / 2 + template.top * fitHeight, w, h,
+    };
   }
   function notify() {
     form.dispatchEvent(new CustomEvent('oct:custom-quote-change', { bubbles:true }));
@@ -116,11 +176,15 @@
   function currentSizes() {
     return Object.fromEntries([...quantities.querySelectorAll('input')].map(input => [input.name.slice(5), input.value]));
   }
-  function updateArtworkPosition(layer, image) {
+  function artworkBounds(layer) {
     const area = workingArea(layer.side);
     const w = layer.width / area.width, h = layer.height / area.height;
-    layer.x = clamp(layer.x, w / 2, 1 - w / 2);
-    layer.y = clamp(layer.y, h / 2, 1 - h / 2);
+    return {w,h,x:clamp(layer.x, w / 2, 1 - w / 2),y:clamp(layer.y, h / 2, 1 - h / 2)};
+  }
+  function updateArtworkPosition(layer, image) {
+    const {w,h,x,y} = artworkBounds(layer);
+    layer.x = x;
+    layer.y = y;
     image.style.width = w * 100 + '%';
     image.style.height = h * 100 + '%';
     image.style.left = layer.x * 100 + '%';
@@ -129,7 +193,7 @@
   function restrictSize(layer, width) {
     const area = workingArea(layer.side);
     const minimum = Math.max(.25, .25 * layer.ratio);
-    const maximum = Math.min(area.width, area.height * layer.ratio);
+    const maximum = Math.min(area.width, area.maxWidth, Math.min(area.height, area.maxHeight) * layer.ratio);
     if (minimum > maximum) return false;
     layer.width = round(clamp(width, minimum, maximum));
     layer.height = round(layer.width / layer.ratio);
@@ -138,14 +202,35 @@
   }
   function showCanvas() {
     surface.hidden = !color;
-    if (!color) return;
-    const area = workingArea(side);
-    Object.assign(mask.style, {left:area.left+'%',top:area.top+'%',width:area.w+'%',height:area.h+'%'});
-    const src = safePhoto(side === 'back' ? color.backImage : color.frontImage) || safePhoto(model.image);
-    if (src) photo.src = src; else photo.removeAttribute('src');
-    photo.hidden = !src;
+    if (!color) {
+      displayedPhoto = '';
+      photoReady = false;
+      photo.removeAttribute('src');
+      files.disabled = true;
+      return;
+    }
+
+    const src = photoForView(side);
+    if (src !== displayedPhoto) {
+      displayedPhoto = src;
+      if (src) photo.src = src;
+      else photo.removeAttribute('src');
+    }
+    photoReady = Boolean(src && photo.complete && photo.naturalWidth && photo.currentSrc === src);
+    photo.hidden = !photoReady;
+    mask.hidden = !photoReady;
+    canvas.dataset.photoState = photoReady ? 'ready' : src ? 'loading' : 'unavailable';
+    photoStatus.hidden = photoReady;
+    photoStatus.textContent = photoReady ? '' : src ? photoCopy.loading : photoCopy.unavailable;
+    photo.classList.toggle('oct-photo-mirrored', side === 'right-sleeve');
     photo.alt = title(model) + ' · ' + color.name + ' · ' + label[side];
     canvas.dataset.side = side;
+    files.disabled = !photoReady || importing || layers.length >= 4;
+    if (!photoReady) return;
+
+    photoAspects.set(src, photo.naturalWidth / photo.naturalHeight);
+    const area = workingArea(side);
+    Object.assign(mask.style, {left:area.left*100+'%',top:area.top*100+'%',width:area.w*100+'%',height:area.h*100+'%'});
     mask.replaceChildren();
     for (const layer of layers.filter(layer => layer.side === side)) {
       const frame = document.createElement('div');
@@ -250,7 +335,7 @@
         const number = document.createElement('input');
         const area = workingArea(layer.side);
         number.type = 'number'; number.step = '.01'; number.min = '.25';
-        number.max = key === 'width' ? area.width : area.height; number.value = layer[key];
+        number.max = key === 'width' ? area.maxWidth : area.maxHeight; number.value = layer[key];
         number.addEventListener('change', () => {
           if (!Number.isFinite(number.valueAsNumber)) { number.value = layer[key]; return; }
           restrictSize(layer, key === 'width' ? number.valueAsNumber : number.valueAsNumber * layer.ratio);
@@ -271,16 +356,16 @@
       row.append(name, location, dimension(copy[6], 'width'), dimension(copy[7], 'height'), remove);
       controls.append(row);
     });
-    files.disabled = importing || !color || layers.length >= 4;
+    files.disabled = importing || !color || !photoReady || layers.length >= 4;
   }
   async function importArtwork(incoming) {
-    if (importing) return;
+    if (importing || !photoReady) return;
     const size = layers.reduce((n, layer) => n + layer.file.size, 0);
     if (incoming.length + layers.length > 4 || !incoming.every(file => /^(image\/png|image\/jpeg)$/.test(file.type)) ||
       incoming.reduce((n, file) => n + file.size, size) > 10 * 1024 * 1024) {
       message.textContent = copy[13]; return;
     }
-    const token = request;
+    const token = request, targetSide = side;
     importing = true;
     files.disabled = true;
     message.textContent = '';
@@ -293,8 +378,8 @@
         if (!img.naturalWidth || !img.naturalHeight || token !== request) throw Error('Invalid image');
         const ratio = img.naturalWidth / img.naturalHeight;
         if (ratio < .03 || ratio > 30) throw Error('Invalid image aspect ratio');
-        const layer = {file,url,ratio,side,x:.5,y:.5,width:0,height:0};
-        if (!restrictSize(layer, workingArea(side).width * .55)) throw Error('Image does not fit the reference area');
+        const layer = {file,url,ratio,side:targetSide,x:.5,y:.5,width:0,height:0};
+        if (!restrictSize(layer, workingArea(targetSide).maxWidth * .55)) throw Error('Image does not fit the reference area');
         layers.push(layer); picked = layer;
       } catch {
         URL.revokeObjectURL(url);
@@ -356,7 +441,11 @@
   const snapshot = () => ({
     styleId: model?.id, colorCode: color?.code || '',
     items: Object.entries(currentSizes()).filter(([,qty]) => Number(qty) !== 0).map(([size,qty]) => ({size,qty:Number(qty)})),
-    prints: layers.map(({side,width,height,x,y}) => ({side,width,height,x,y})),
+    prints: layers.map(layer => {
+      const {side,width,height} = layer;
+      const {x,y} = artworkBounds(layer);
+      return {side,width,height,x,y};
+    }),
   });
   function prepare(data) {
     data.set('custom_quote', JSON.stringify(snapshot()));
@@ -411,6 +500,15 @@
     } else loadModel(0);
   }
 
+  photo.addEventListener('load', () => {
+    showCanvas();
+    drawLayers();
+    notify();
+  });
+  photo.addEventListener('error', () => {
+    if (displayedPhoto) failedPhotos.add(displayedPhoto);
+    showCanvas();
+  });
   files.addEventListener('change', () => {
     const incoming = [...files.files];
     files.value = '';
