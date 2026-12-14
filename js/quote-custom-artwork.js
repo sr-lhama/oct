@@ -72,6 +72,10 @@
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const isSleeve = name => name.endsWith('-sleeve');
   const isGildan18500 = () => model?.brand === 'gildan' && model.model === '18500';
+  const isTeam365TT11L = () => model?.brand === 'team-365' && model.model === 'TT11L';
+  const isTeam365TT21 = () => model?.brand === 'team-365' && model.model === 'TT21';
+  const isFlexfit110M5 = () => model?.brand === 'flexfit' && model.model === '110M5';
+  const maskVersion = 3;
 
   // Coordinates in the fitted photograph, taken from the marked front, back and sleeve references.
   const shirtFrontMask = {left:.260, top:.177, width:.482, height:.718};
@@ -83,6 +87,25 @@
   const angledHoodieSleeveMask = {left:.802, top:.422, width:.087, height:.135};
   const hoodieFrontMask = {left:.253, top:.229, width:.516, height:.646};
   const hoodieBackMask = {left:.262, top:.254, width:.461, height:.642};
+  const longShirtMasks = {
+    front:{left:.250, top:.208, width:.518, height:.690},
+    back:{left:.219, top:.113, width:.555, height:.798},
+  };
+  const poloMasks = {
+    front:{left:.258, top:.288, width:.495, height:.594},
+    back:{left:.240, top:.200, width:.523, height:.665},
+  };
+  const capFrontMask = {left:.130, top:.317, width:.747, height:.265};
+  const longShirtSleeveMask = {
+    left:.625, top:.398, width:.177, height:.552,
+    rows: [
+      [0, .397, .721], [.019, .382, .868], [.072, .353, .971], [.253, .353, .971],
+      [.426, .353, .956], [.491, .324, .912], [.547, .324, .868], [.608, .324, .809],
+      [.660, .294, .779], [.758, .294, .691], [.819, .279, .691], [.879, .162, .574],
+      [.932, .044, .515], [.955, .029, .500], [.974, .059, .485], [.992, .206, .456],
+      [1, .353, .456],
+    ],
+  };
   const hoodieSleeveMask = {
     left:.750, top:.235, width:.193, height:.634,
     // Each row gives the inside of the marked sleeve silhouette at that height.
@@ -121,6 +144,7 @@
   function sleeveMaskForPhoto(src) {
     if (isGildan18500() && src && src === safePhoto(color?.directSideImage)) return hoodieDirectSleeveMask;
     if (src && src === safePhoto(color?.onModelSideImage)) {
+      if (isTeam365TT11L()) return longShirtSleeveMask;
       return typeOf(model) === 'long' || model?.printKind === 'sweatshirt' ? modeledLongSleeveMask : modeledShortSleeveMask;
     }
     if (src && src === safePhoto(color?.sideImage) && src !== safePhoto(color?.directSideImage)) {
@@ -129,41 +153,48 @@
     }
     return sleeveMask;
   }
-  function workingArea(currentSide) {
-    const sleeve = isSleeve(currentSide);
-    const cap = model?.printKind === 'cap';
-    const maxWidth = sleeve || cap ? 4 : 12;
-    const maxHeight = cap ? 2 : sleeve ? 4 : 12;
-    const shirt = model?.printKind === 'shirt';
-    const hoodie = isGildan18500();
-    if (!sleeve && !shirt && !hoodie) {
-      return {
-        width:maxWidth, height:maxHeight, maxWidth, maxHeight,
-        left:cap ? .29 : .25, top:cap ? .36 : .25, w:cap ? .42 : .5, h:cap ? .24 : .5,
-      };
-    }
-
-    const src = photoForView(currentSide);
-    const bodyMasks = hoodie ? {front:hoodieFrontMask, back:hoodieBackMask} : {front:shirtFrontMask, back:shirtBackMask};
-    const template = sleeve ? sleeveMaskForPhoto(src) : bodyMasks[currentSide];
-    const aspect = photoAspects.get(src) || .8;
+  function bodyMask(currentSide) {
+    const front = currentSide === 'front';
+    if (isTeam365TT11L()) return longShirtMasks[currentSide];
+    if (isTeam365TT21()) return poloMasks[currentSide];
+    if (isFlexfit110M5() && front) return capFrontMask;
+    if (isGildan18500()) return front ? hoodieFrontMask : hoodieBackMask;
+    if (model?.printKind === 'shirt') return front ? shirtFrontMask : shirtBackMask;
+  }
+  function defaultBodyArea(cap) {
+    return cap ? {left:.29, top:.36, w:.42, h:.24} : {left:.25, top:.25, w:.5, h:.5};
+  }
+  function fitMaskToPhoto(template, currentSide) {
+    const aspect = photoAspects.get(photoForView(currentSide)) || .8;
     const fitWidth = Math.min(1, aspect);
     const fitHeight = Math.min(1, 1 / aspect);
     const right = currentSide === 'right-sleeve';
     const left = right ? 1 - template.left - template.width : template.left;
     const rows = right ? template.rows?.map(([y, start, end]) => [y, 1 - end, 1 - start]) : template.rows;
-    const w = template.width * fitWidth;
-    const h = template.height * fitHeight;
-    const maskAspect = w / h;
+    return {
+      left:(1 - fitWidth) / 2 + left * fitWidth,
+      top:(1 - fitHeight) / 2 + template.top * fitHeight,
+      w:template.width * fitWidth, h:template.height * fitHeight, rows,
+    };
+  }
+  function workingArea(currentSide) {
+    const sleeve = isSleeve(currentSide);
+    const cap = model?.printKind === 'cap';
+    const maxWidth = sleeve || cap ? 4 : 12;
+    const maxHeight = cap ? 2 : sleeve ? 4 : 12;
+    const template = sleeve ? sleeveMaskForPhoto(photoForView(currentSide)) : bodyMask(currentSide);
+    if (!template) {
+      return {width:maxWidth, height:maxHeight, maxWidth, maxHeight, ...defaultBodyArea(cap)};
+    }
+    const area = fitMaskToPhoto(template, currentSide);
+    const maskAspect = area.w / area.h;
     // Use one proportional scale so the on-screen art and its measured aspect ratio match.
     // Per-artwork size limits still use the existing quote dimensions.
     const width = Math.max(maxWidth, maxHeight * maskAspect);
     return {
       width, height:width / maskAspect, maxWidth,
-      maxHeight:rows ? Math.min(22, round(width / maskAspect)) : maxHeight,
-      rows,
-      left:(1 - fitWidth) / 2 + left * fitWidth,
-      top:(1 - fitHeight) / 2 + template.top * fitHeight, w, h,
+      maxHeight:area.rows ? Math.min(22, round(width / maskAspect)) : maxHeight,
+      ...area,
     };
   }
   function notify() {
@@ -501,7 +532,7 @@
   function selectColor(code) {
     const previous = currentSizes();
     color = availableColors.find(item => item.code === code);
-    if (isGildan18500()) {
+    if (isGildan18500() || isTeam365TT11L() || isTeam365TT21() || isFlexfit110M5()) {
       for (const layer of layers) restrictSize(layer, layer.width);
     }
     form.elements.color.value = color?.name || '';
@@ -564,9 +595,25 @@
     layers.forEach((layer, index) => data.set('customArtwork' + index, layer.file, layer.file.name));
   }
   function draft() {
-    return {styleId:model?.id,colorCode:color?.code,maskVersion:2,sizes:currentSizes(),artwork:layers.map(layer => ({
+    return {styleId:model?.id,colorCode:color?.code,maskVersion,sizes:currentSizes(),artwork:layers.map(layer => ({
       file: layer.file, side:layer.side, width:layer.width, ratio:layer.ratio, x:layer.x, y:layer.y,
     }))};
+  }
+  function legacyArea(currentSide, version, area) {
+    const sleeve = isSleeve(currentSide);
+    if (isGildan18500() && !version) {
+      if (!sleeve) return defaultBodyArea(false);
+      if (!area.rows) return;
+      const direct = photoForView(currentSide) === safePhoto(color.directSideImage);
+      return fitMaskToPhoto(direct ? sleeveMask : angledHoodieSleeveMask, currentSide);
+    }
+    if (version >= maskVersion) return;
+    if (isTeam365TT11L()) {
+      if (!sleeve) return fitMaskToPhoto(currentSide === 'front' ? shirtFrontMask : shirtBackMask, currentSide);
+      if (area.rows) return fitMaskToPhoto(modeledLongSleeveMask, currentSide);
+    }
+    if (isTeam365TT21()) return defaultBodyArea(false);
+    if (isFlexfit110M5() && currentSide === 'front') return defaultBodyArea(true);
   }
   async function restore(saved) {
     if (!active || !models.some(item => item.id === saved.styleId)) return false;
@@ -577,19 +624,11 @@
     for (const art of saved.artwork.slice(0,4)) {
       if (!(art.file instanceof Blob) || !availableSides.includes(art.side)) continue;
       const layer = {...art,url:URL.createObjectURL(art.file)};
-      if (isGildan18500() && !saved.maskVersion) {
-        const area = workingArea(layer.side);
-        const oldSleeveMask = photoForView(layer.side) === safePhoto(color.directSideImage) ? sleeveMask : angledHoodieSleeveMask;
-        const legacy = area.rows ? {
-          left:layer.side === 'right-sleeve' ? 1 - oldSleeveMask.left - oldSleeveMask.width : oldSleeveMask.left,
-          top:oldSleeveMask.top, w:oldSleeveMask.width, h:oldSleeveMask.height,
-        } : isSleeve(layer.side) ? null : {left:.25, top:.25, w:.5, h:.5};
-        if (legacy) {
-          const aspect = area.rows ? photoAspects.get(photoForView(layer.side)) || .8 : 1;
-          const fitW = Math.min(1, aspect), fitH = Math.min(1, 1 / aspect);
-          layer.x = ((1-fitW)/2 + (legacy.left + layer.x * legacy.w)*fitW - area.left) / area.w;
-          layer.y = ((1-fitH)/2 + (legacy.top + layer.y * legacy.h)*fitH - area.top) / area.h;
-        }
+      const area = workingArea(layer.side);
+      const legacy = legacyArea(layer.side, saved.maskVersion || 0, area);
+      if (legacy) {
+        layer.x = (legacy.left + layer.x * legacy.w - area.left) / area.w;
+        layer.y = (legacy.top + layer.y * legacy.h - area.top) / area.h;
       }
       if (restrictSize(layer, layer.width)) layers.push(layer);
       else URL.revokeObjectURL(layer.url);
