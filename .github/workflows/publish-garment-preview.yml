@@ -21,6 +21,7 @@ on:
       - 'assets/images/orlando-custom-tees-share.jpg'
       - '*.html'
       - 'robots.txt'
+      - 'llms.txt'
       - 'css/site.css'
       - 'css/home-dtf-process.css'
       - 'css/apparel-brands.css'
