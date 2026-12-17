@@ -379,7 +379,8 @@ def build(output, revision):
     (output/'css/home-bundle.css').write_text('\n'.join((ROOT/path).read_text() for path in homepage_styles))
     winter_campaign.copy_assets(ROOT, output)
     (output/'sitemap.xml').write_bytes(etree.tostring(sitemap, xml_declaration=True, encoding='UTF-8', pretty_print=True))
-    (output/'robots.txt').write_text(f'User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n')
+    copy2(ROOT / 'robots.txt', output / 'robots.txt')
+    copy2(ROOT / 'llms.txt', output / 'llms.txt')
 
 
 if __name__ == '__main__':
