@@ -262,6 +262,34 @@ def build(output, revision):
                     head.find('title').text = PRODUCTS[slug][1] + ' | ' + suffix + ' | Orlando Custom Tees'
             format_page(page, filename, lang)
             rewrite_links(page, filename, lang, localized, revision)
+            # Public telephone contact: preserve existing WhatsApp destinations.
+            old_phone = {'(407) 640-8703': '(407) 751-1951', '+1-407-640-8703': '+1-407-751-1951', 'tel:+14076408703': 'tel:+14077511951'}
+            for node in page.iter():
+                if not isinstance(node.tag, str):
+                    continue
+                for attr in ('href', 'aria-label', 'title', 'content'):
+                    value = node.get(attr)
+                    if value and not (attr == 'href' and ('wa.me' in value or 'whatsapp' in value)):
+                        for old, new in old_phone.items():
+                            value = value.replace(old, new)
+                        node.set(attr, value)
+                for attr in ('text', 'tail'):
+                    value = getattr(node, attr)
+                    if value:
+                        for old, new in old_phone.items():
+                            value = value.replace(old, new)
+                        setattr(node, attr, value)
+            phone_label = {'en': 'Call Orlando Custom Tees', 'es': 'Llamar a Orlando Custom Tees', 'pt': 'Ligar para Orlando Custom Tees'}[lang]
+            for actions in page.xpath('//header//*[contains(concat(" ",normalize-space(@class)," "), " header-actions ")]'):
+                if not actions.xpath('.//a[starts-with(@href,"tel:")]'):
+                    phone = etree.Element('a', {'class':'header-phone', 'href':'tel:+14077511951', 'aria-label':phone_label + ': (407) 751-1951', 'title':phone_label})
+                    phone.text = '☎ (407) 751-1951'
+                    actions.insert(0, phone)
+            for mobile in page.xpath('//nav[contains(concat(" ",normalize-space(@class)," "), " mobile-menu ")]'):
+                if not mobile.xpath('.//a[starts-with(@href,"tel:")]'):
+                    phone = etree.SubElement(mobile, 'a', {'href':'tel:+14077511951', 'aria-label':phone_label + ': (407) 751-1951'})
+                    phone.text = '☎ (407) 751-1951'
+
             if snow_until and filename not in PRIVATE | {'quote.html', 'privacy.html', 'terms.html'}:
                 etree.SubElement(head, 'script', {
                     'src': '/js/winter-snow.js?' + urlencode({'v': revision}),
